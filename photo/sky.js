@@ -18,7 +18,7 @@ export function springSky() {
 
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { grain: { value: noise } },
+    uniforms: { grain: { value: noise }, enhanced: { value: false } },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -29,6 +29,32 @@ export function springSky() {
     fragmentShader: `
       varying vec3 direction;
       uniform sampler2D grain;
+      uniform bool enhanced;
+      // Project onto a high cloud deck. Two broad samples shear the smaller
+      // cloudlets into banks. The displaced taps face the afternoon sun, so
+      // exposed edges light up and dense clusters have cooler undersides.
+      vec3 spring(vec3 ray, float h) {
+        vec3 blue = mix(vec3(.046, .257, .772), vec3(.81, .932, 1.094), exp(-5.7 * h));
+        blue.b -= .18 * smoothstep(.3, .95, h);
+        vec2 p = 5. * ray.xz / (h + .28) + vec2(-.14, .69);
+        vec2 warp = vec2(texture2D(grain, p / 256.).r, texture2D(grain, p.yx / 256.).r);
+        vec2 light = vec2(-.42, -.55);
+        p = mat2(1.87, -1.58, 1.58, 1.87) * p + .95 * warp;
+        float density = .33 * warp.x;
+        float shade = 0.;
+        float weight = .30;
+        for (int i = 0; i < 5; ++i) {
+          float centre = texture2D(grain, p / 256.).r;
+          density += weight * centre;
+          if (i < 3) shade += weight * (centre - texture2D(grain, (p + light) / 256.).r);
+          p = mat2(1.63, -1.24, 1.24, 1.63) * p;
+          light = mat2(.8, -.6, .6, .8) * light;
+          weight *= .56;
+        }
+        float coverage = smoothstep(.52, .67, density) * smoothstep(.03, .135, h);
+        vec3 cloud = mix(vec3(.54, .64, .87), vec3(1.45, 1.46, 1.55), clamp(.40 + 3.5 * shade, 0., 1.));
+        return mix(blue, cloud, coverage);
+      }
       float clouds(vec2 p) {
         float density = 0.;
         float weight = .53;
@@ -42,14 +68,19 @@ export function springSky() {
       void main() {
         vec3 ray = normalize(direction);
         float h = max(0., ray.y);
-        float sun = max(0., dot(ray, normalize(vec3(-29., 41., -36.))));
-        vec3 horizon = vec3(.72, .83, .91);
-        vec3 clearSky = mix(horizon, vec3(.048, .267, .635), smoothstep(0., .9, pow(h, .52)));
-        vec2 p = 2.2 * ray.xz / (h + .055);
-        float density = clouds(p + .9 * clouds(p * .7));
-        float opacity = smoothstep(.44, .79, density) * smoothstep(0., .24, h);
-        vec3 cloud = mix(vec3(.76, .82, .88), vec3(1.6, 1.53, 1.38), density);
-        vec3 sky = mix(clearSky, cloud, opacity * .92);
+        float sun = max(0., dot(ray, normalize(enhanced ? vec3(-29., 36., -41.) : vec3(-29., 41., -36.))));
+        vec3 sky;
+        if (enhanced) {
+          sky = spring(ray, h);
+        } else {
+          vec3 horizon = vec3(.72, .83, .91);
+          vec3 clearSky = mix(horizon, vec3(.048, .267, .635), smoothstep(0., .9, pow(h, .52)));
+          vec2 p = 2.2 * ray.xz / (h + .055);
+          float density = clouds(p + .9 * clouds(p * .7));
+          float opacity = smoothstep(.44, .79, density) * smoothstep(0., .24, h);
+          vec3 cloud = mix(vec3(.76, .82, .88), vec3(1.6, 1.53, 1.38), density);
+          sky = mix(clearSky, cloud, opacity * .92);
+        }
         sky += vec3(1., .88, .64) * (.4 * pow(sun, 7.) + 2.5 * pow(sun, 230.));
         gl_FragColor = vec4(sky, 1.);
         #include <tonemapping_fragment>
@@ -59,5 +90,6 @@ export function springSky() {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), material)
   dome.frustumCulled = false
   dome.renderOrder = 1000
+  dome.userData.setEnhanced = enabled => { material.uniforms.enhanced.value = enabled }
   return dome
 }

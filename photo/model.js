@@ -9,6 +9,10 @@ import { addCottage } from './cottage.js'
 import { addReflections } from './glazing.js'
 import { addOcclusion } from './occlusion.js'
 import { createGarden } from './garden.js'
+import { refinement } from './refinement.js'
+import { springBorders } from './borders.js'
+import { dressLoggia } from './loggia.js'
+import { roofDetails } from './roofs.js'
 import { springSky } from './sky.js'
 import { navigation, landscapeViews } from './navigation.js'
 import skyURL from './immenstadter_horn_1k.hdr'
@@ -38,13 +42,28 @@ function afternoon(scene, renderer, sky) {
   const fill = new THREE.DirectionalLight(0xfff6ee, 0.85)
   fill.position.set(-4, 6, 8)
   scene.add(ambient, sun.target, sun, fill)
-  return sun
+  return {
+    sun,
+    setEnhanced(enabled) {
+      // A lower, warmer sun on the west elevation, with cooler skylight
+      // and less light coming through the building from the east.
+      sun.color.setHex(enabled ? 0xffe6c2 : 0xffedcf)
+      sun.intensity = enabled ? 3.87 : 3.12
+      sun.position.set(-44, enabled ? 36 : 41, enabled ? -41 : -36)
+      sun.shadow.bias = enabled ? -.00012 : -.00024
+      sun.shadow.normalBias = (enabled ? 62 : 80) / resolution
+      fill.intensity = enabled ? .38 : .85
+      if (sky) scene.environmentIntensity = enabled ? .53 : .46
+      renderer.shadowMap.needsUpdate = true
+    }
+  }
 }
 
 export async function createModel(root, bytes) {
   const $ = id => root.querySelector('#' + id)
   const canvas = $('canvas'), stage = $('model-stage'), clip = $('clip'), height = $('height')
   const trees = $('trees'), info = $('info'), planting = $('planting'), details = $('details')
+  const quality = $('quality'), refining = $('refining')
   const facades = [], landmarks = []
   const scene = new THREE.Scene(), ray = new THREE.Raycaster()
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5)
@@ -53,11 +72,49 @@ export async function createModel(root, bytes) {
   const events = new AbortController()
   const on = (el, type, handler, options) => el.addEventListener(type, handler, { ...options, signal: events.signal })
   const geometries = new Set(), materials = new Set(), textures = new Set()
-  let nav, renderer, model, observer, sun, garden, sky, reflections, timber, pending, disposed = false
-  let highlighted = [], plan = false
+  let nav, renderer, model, observer, lighting, garden, sky, reflections, timber, pending, disposed = false
+  let highlighted = [], plan = false, wood = false, enhanced = false
+  let palette, setWeathering, borders, loggia, roofs, accumulation, idle, pass, fence
+
+  function interrupt() {
+    clearTimeout(idle)
+    cancelAnimationFrame(pass)
+    if (fence) renderer.getContext().deleteSync(fence)
+    fence = null
+    refining.hidden = true
+  }
+
+  function refine(camera) {
+    let i = 0
+    function advance() {
+      if (disposed || !stage.clientWidth || !stage.clientHeight || document.hidden) return interrupt()
+      // Never queue a whole stack of expensive frames in front of the next
+      // mouse or trackpad movement. Check the previous draw without waiting.
+      const gl = renderer.getContext()
+      if (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+        pass = requestAnimationFrame(advance)
+        return
+      }
+      if (fence) gl.deleteSync(fence)
+      fence = null
+      accumulation ??= refinement(renderer, scene, lighting.sun)
+      if (i === accumulation.count) return interrupt()
+      accumulation.sample(camera, i++)
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      pass = requestAnimationFrame(advance)
+    }
+    refining.hidden = false
+    pass = requestAnimationFrame(advance)
+  }
+
+  function stop() {
+    interrupt()
+    nav?.stop()
+  }
 
   // Render on demand, continuing the frame loop only while the camera is moving.
   function schedule() {
+    interrupt()
     if (pending || disposed) return
     pending = requestAnimationFrame(time => {
       pending = null
@@ -73,15 +130,22 @@ export async function createModel(root, bytes) {
         if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
       }
       fog.near = Math.max(75, camera.position.y * 1.4)
-      fog.far = fog.near + 1645
-      renderer.render(scene, nav.camera)
+      fog.far = fog.near + (enhanced ? 2380 : 1645)
+      renderer.render(scene, camera)
+      if (!pending && quality.value === 'ultra' && camera.isPerspectiveCamera && !clip.checked) {
+        idle = setTimeout(() => refine(camera), 360)
+      }
     })
   }
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight
-    if (!w || !h) return nav.stop()
-    renderer.setSize(w, h, false)
+    if (!w || !h) return stop()
+    // Cap the memory for two half-float buffers and a depth map on large
+    // Retina or external displays. Standard keeps its original resolution.
+    const ratio = Math.min(devicePixelRatio, 1.6)
+    const limit = Math.sqrt(3600000 / (w * h))
+    renderer.setDrawingBufferSize(w, h, enhanced ? Math.min(ratio, limit) : ratio)
     nav.resize()
   }
 
@@ -148,8 +212,47 @@ export async function createModel(root, bytes) {
 
   function setWoodBuilt(enabled) {
     clearSelection()
-    timber.set(enabled)
+    wood = enabled
+    timber.set(wood, enhanced)
     renderer.shadowMap.needsUpdate = true
+    schedule()
+  }
+
+  function setQuality() {
+    interrupt()
+    const enabled = quality.value !== 'standard'
+    if (quality.value !== 'ultra') {
+      accumulation?.dispose()
+      accumulation = null
+    }
+    if (enabled !== enhanced) {
+      clearSelection()
+      enhanced = enabled
+      if (!borders) {
+        borders = springBorders(garden)
+        loggia = dressLoggia(model)
+        garden.add(borders, loggia)
+        roofs = roofDetails(model)
+        scene.add(roofs.group)
+        trackResources(roofs.group)
+      }
+      for (const texture of palette.setMasonry(enabled)) textures.add(texture)
+      setWeathering(enabled)
+      timber.set(wood, enabled)
+      roofs.set(enabled)
+      borders.visible = loggia.visible = enabled
+      borders.userData.setEnhanced(enabled)
+      garden.userData.setFoliage(enabled)
+      dome.userData.setEnhanced(enabled)
+      lighting.setEnhanced(enabled)
+      reflections.setEnhanced(enabled)
+      if (enabled) {
+        trackResources(model)
+        trackResources(garden)
+      }
+      surroundings()
+      resize()
+    }
     schedule()
   }
 
@@ -163,6 +266,7 @@ export async function createModel(root, bytes) {
       if (facade.visible !== detailed) renderer.shadowMap.needsUpdate = true
       facade.visible = detailed
     }
+    if (roofs) roofs.group.visible = enhanced && detailed
     details.disabled = !showSite
     if (visible !== garden.visible) renderer.shadowMap.needsUpdate = true
     reflections.show(visible, detailed)
@@ -209,7 +313,7 @@ export async function createModel(root, bytes) {
 
   function trackResources(group) {
     group.traverse(n => {
-      if (!n.isMesh) return
+      if (!n.isMesh || n.material === timber?.material) return
       geometries.add(n.geometry)
       materials.add(n.material)
       for (const value of Object.values(n.material)) if (value?.isTexture) textures.add(value)
@@ -223,7 +327,8 @@ export async function createModel(root, bytes) {
     nav?.dispose()
     clearSelection()
     cancelAnimationFrame(pending)
-    sun?.shadow.dispose()
+    accumulation?.dispose()
+    lighting?.sun.shadow.dispose()
     garden?.traverse(n => { if (n.isInstancedMesh) n.dispose() })
     reflections?.dispose()
     timber?.dispose()
@@ -242,7 +347,6 @@ export async function createModel(root, bytes) {
 
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
     renderer.toneMapping = THREE.NeutralToneMapping
     renderer.toneMappingExposure = 1.09
     on(canvas, 'webglcontextlost', () => root.dispatchEvent(new Event('modelerror')))
@@ -254,7 +358,7 @@ export async function createModel(root, bytes) {
     const skyPromise = new RGBELoader().loadAsync(new URL(skyURL, import.meta.url).href).catch(() => null)
     model = (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')).scene
     trackResources(model)
-    const palette = finishes(model)
+    palette = finishes(model)
     facades.push(addHouse(model, palette), addCottage(model))
     trackResources(model)
     model.updateMatrixWorld(true)
@@ -263,14 +367,22 @@ export async function createModel(root, bytes) {
     timber = timberOption(model)
     const occlusion = addOcclusion(model, garden, [timber.material])
     if (occlusion) textures.add(occlusion)
+    setWeathering = palette.weathering(dome.material.uniforms.grain.value)
     trackResources(garden)
     scene.add(garden, dome)
     scene.fog = fog
     sky = await skyPromise
-    sun = afternoon(scene, renderer, sky)
+    lighting = afternoon(scene, renderer, sky)
     reflections = addReflections(model, scene, renderer)
     scene.add(model)
     nav = navigation(root, { on, schedule, pick, inspect, clear: clearSelection, reset, onPlace })
+    const ultra = quality.querySelector('[value=ultra]')
+    ultra.disabled = !(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))
+    if (ultra.disabled) {
+      ultra.textContent = 'Ultra unavailable'
+      if (quality.value === 'ultra') quality.value = 'high'
+    }
+    on(quality, 'change', () => { setQuality(); canvas.focus({ preventScroll: true }) })
     observer = new ResizeObserver(resize)
     observer.observe(stage)
     on(document, 'visibilitychange', schedule)
@@ -281,7 +393,8 @@ export async function createModel(root, bytes) {
     on(details, 'change', () => { clearSelection(); surroundings() })
     on($('dismiss'), 'click', clearSelection)
     reset()
-    return { dispose, resize, setWoodBuilt, setView: nav.setView, stop: nav.stop }
+    setQuality()
+    return { dispose, resize, setWoodBuilt, setView: nav.setView, stop }
   } catch (error) {
     dispose()
     throw error

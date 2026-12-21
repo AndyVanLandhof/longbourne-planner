@@ -26,6 +26,7 @@ const reflection = `
   uniform vec3 probePosition;
   uniform bool landscapeVisible;
   uniform bool roomsVisible;
+  uniform bool enhancedGlass;
 
   vec3 outside(vec3 ray, vec3 surface) {
     if (!landscapeVisible) {
@@ -40,6 +41,21 @@ const reflection = `
     float depth = min(distanceToTrees, max(2., ground));
     vec3 local = normalize(offset + depth * ray);
     vec3 sampleRay = mix(local, ray, smoothstep(.10, .42, ray.y));
+    if (enhancedGlass) {
+      // The upper-storey glass reflects the distant horizon. Use the
+      // projected ray lower down for the relative movement of flowers,
+      // cars and the edge of the lawn.
+      float farView = smoothstep(-.035, .15, ray.y);
+      vec3 r = normalize(mix(local, ray, farView));
+      vec3 colour = textureCube(grounds, r, -.65).rgb;
+      // A faint, offset second reflection from the inner sheet.
+      vec3 echo = textureCube(grounds, r + .0032 * vec3(-r.z, .55, r.x)).rgb;
+      colour = mix(colour, echo, .13);
+      float sky = smoothstep(.24, .82, colour.b) * smoothstep(-.07, .04, r.y);
+      vec3 land = colour * vec3(1.82, 1.55, 1.18);
+      vec3 clouds = colour * vec3(.59, .64, .72);
+      return mix(land, clouds, sky);
+    }
     vec3 reflection = textureCube(grounds, sampleRay).rgb;
     // Reflected sky is considerably brighter than shaded leaves. Restore
     // some contrast after the eight-bit capture, with a slight cool cast.
@@ -55,19 +71,46 @@ const glass = `
   // Mild bow in the panes breaks up straight reflections at close range.
   vec2 ripple = vec2(dot(surface.xz, vec2(.85, .93)), surface.y);
   vec2 bend = .0021 * sin(13. * ripple + 1.5 * cos(5. * ripple.yx));
+  if (enhancedGlass) {
+    // Broader variations from one sheet to the next, almost flat at
+    // normal incidence. World coordinates keep ripples fixed in the sash.
+    bend += .0032 * sin(4.3 * ripple + .85 * cos(3. * ripple.yx));
+  }
   vec3 mirror = reflect(-eye, normalize(N + vec3(N.z * bend.x, bend.y, -N.x * bend.x)));
   vec3 daylight = outside(mirror, surface) * vec3(.93, 1., 1.04);
   float grazing = pow(1. - clamp(dot(N, eye), 0., 1.), 5.);
   float fresnel = mix(.148, .88, grazing);
+  if (enhancedGlass && landscapeVisible) {
+    #if NUM_DIR_LIGHTS > 0
+      float shine = clamp(dot(mirror, directionalLights[0].direction * mat3(viewMatrix)), 0., 1.);
+      daylight += vec3(1., .86, .61) * (.42 * pow(shine, 32.) + 6. * pow(shine, 720.));
+    #endif
+    fresnel = mix(.23, .95, grazing);
+  }
   #ifdef THROUGH_GLASS
     // Leave the real barn interior and sight lines through its steel doors
     // intact. Raise reflectivity at oblique angles on either approach.
     diffuseColor.a = .38 + .49 * grazing;
     outgoingLight = daylight * (fresnel + .135) / diffuseColor.a + vec3(.009,.015,.02);
+    if (enhancedGlass && landscapeVisible) {
+      // Keep sightlines through the steel doors when walking inside.
+      // Outside, the reflection is strongest towards the glazed arch.
+      float outsideView = smoothstep(-.1, .4, dot(N, surface - vec3(.9, 1.6, 0.)));
+      float sheen = mix(.29, .55 + .1 * smoothstep(.05, .28, mirror.y), outsideView);
+      diffuseColor.a = mix(sheen, .94, grazing);
+      outgoingLight = daylight * mix(.54, .97, grazing) + vec3(.015, .01, .004);
+    }
   #else
     vec3 room = vec3(.019,.017,.014);
     #ifdef FURNISHED
       if (roomsVisible) room = roomLight(eye, N, surface);
+    #endif
+    #ifdef PLAIN_GLASS
+      if (enhancedGlass && roomsVisible) {
+        // Pale terrace paving bounces warm light into the conservatory.
+        float bounced = exp(-.78 * max(0., surface.y + .9 * mirror.y));
+        room += vec3(.084, .059, .029) * (.25 + bounced);
+      }
     #endif
     outgoingLight = mix(room, daylight, fresnel);
   #endif
@@ -79,7 +122,8 @@ export function addReflections(model, scene, renderer) {
   const probe = surroundings(renderer, scene, origin)
   const uniforms = {
     grounds: { value: probe.texture }, probePosition: { value: origin },
-    roomsVisible: { value: true }, landscapeVisible: { value: true }
+    roomsVisible: { value: true }, landscapeVisible: { value: true },
+    enhancedGlass: { value: false }
   }
   const panes = new Set()
   model.traverse(node => {
@@ -100,6 +144,7 @@ export function addReflections(model, scene, renderer) {
     }
   }
   return {
+    setEnhanced(enabled) { uniforms.enhancedGlass.value = enabled },
     show(landscape, rooms) {
       uniforms.landscapeVisible.value = landscape
       uniforms.roomsVisible.value = rooms

@@ -54,6 +54,42 @@ function spray(random) {
   })
 }
 
+// Shape each spray into distinct clumps, with highlights on the tops and
+// cooler shadows at the base. These share the existing instanced geometry
+// from the garden shrubs right up to the treeline along the Hanger.
+function springLeaves() {
+  let seed = 659
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  return paint(768, c => {
+    c.strokeStyle = '#706150'
+    c.lineWidth = 1.2
+    for (let i = 0; i < 96; i++) {
+      const angle = 2.4 * i, r = 289 * Math.sqrt(1 - i / 96)
+      const x = 384 + cos(angle) * r, y = 385 + sin(angle) * r
+      const size = 49 + 47 * random()
+      const top = 167 + random() * 48 - (y - 384) * .18
+      c.beginPath()
+      c.moveTo(384, 500)
+      c.quadraticCurveTo((x + 384) / 2, 464, x, y)
+      c.stroke()
+      for (let j = 0; j < 165; j++) {
+        const a = random() * 2 * PI, spread = Math.sqrt(random())
+        const u = cos(a) * spread, v = sin(a) * spread
+        const light = top - v * 56 - u * 17 - 25 * spread + 88 * (random() - .5)
+        const px = x + u * size, py = y + v * size * .8
+        const d = 2 + random() * 6
+        c.fillStyle = 'rgb(' + light + ',' + light + ',' + (.65 * light + 73) + ')'
+        c.beginPath()
+        c.ellipse(px, py, d, d * .48, a + random(), 0, PI * 2)
+        c.fill()
+      }
+    }
+    c.globalCompositeOperation = 'destination-over'
+    c.fillStyle = 'rgba(167,170,186,.012)'
+    c.fillRect(0, 0, 768, 768)
+  })
+}
+
 // Fine grass, upright spires and clusters of pale flowers. These are local
 // canvas textures only, and stay legible in the distance through mipmaps.
 function flowers(random, purple) {
@@ -279,6 +315,13 @@ export function createGarden(model) {
   const foliage = new THREE.MeshBasicMaterial({
     map: spray(random), side: THREE.DoubleSide, alphaTest: 0.24
   })
+  const original = foliage.map
+  let spring
+  group.userData.setFoliage = enabled => {
+    if (enabled) spring ??= springLeaves()
+    foliage.map = enabled ? spring : original
+    foliage.color.setHex(enabled ? 0xe2f0ff : 0xffffff)
+  }
   // Curve nearby foliage to avoid a straight edge when viewed end-on.
   const twig = new THREE.PlaneGeometry(1, 1, 3, 3)
   const points = twig.attributes.position

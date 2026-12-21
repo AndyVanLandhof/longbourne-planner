@@ -39,6 +39,14 @@ export function mount(host, api, activation) {
   let key, viewer, mode = 'model', scene = 'garden', room = roomNames[0], opening, loading3D, jump;
   // Bookmarks open a single protected illustration without loading the GLB.
   const initial = location.hash.match(/^#photo\/([a-z-]+)$/)?.[1];
+  // The lawn comparison uses the same camera and shares the live model.
+  // Keep the lighter original setting on touch and low-memory devices.
+  if (['standard', 'high', 'ultra'].includes(initial)) {
+    $('quality').value = initial;
+    scene = jump = 'lawn';
+  } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
+    $('quality').value = 'high';
+  }
   if (Object.hasOwn(rooms, initial)) { mode = 'interiors'; room = initial; }
   if (Object.hasOwn(scenes, initial)) { mode = 'gallery'; scene = initial; }
 
@@ -239,9 +247,10 @@ export function mount(host, api, activation) {
   model.addEventListener('modelerror', () => {
     viewer?.dispose();
     viewer = loading3D = null;
-    // Retry with a fresh canvas after loss of the WebGL context.
+    // Reopen with the smallest memory footprint after a context loss.
+    $('quality').value = 'standard';
     $('canvas').replaceWith($('canvas').cloneNode());
-    if (mode === 'model') notice('The graphics connection was lost', 'Reopen the model or switch to Spring views.', 'retry');
+    if (mode === 'model') notice('The graphics connection was lost', 'Reopen in Standard quality or switch to Spring views.', 'retry');
   });
 
   const expand = $('expand');

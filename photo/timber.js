@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { isLoggiaWall } from './masonry.js'
 
 // A 4.8 m by 2.4 m piece of sawn oak. The grain continues around the tile
 // edges. Deflect the growth rings around knots, then add saw marks and pores.
@@ -245,16 +246,18 @@ export function timberOption(model) {
     const part = timberPart(mesh, owner.userData)
     if (!part) return
     const masonry = { geometry: mesh.geometry, material: mesh.material }
-    replacements.push({ mesh, masonry, part })
+    const loggia = isLoggiaWall(owner.userData.guid)
+    replacements.push({ mesh, masonry, part, loggia })
   })
   return {
     material,
-    set(enabled) {
+    set(enabled, keepLoggia = false) {
       if (enabled && !material.map) Object.assign(material, oakMaps())
       for (const item of replacements) {
         const { mesh, masonry, part } = item
-        if (enabled) item.timber ??= { geometry: timberGeometry(masonry.geometry, part), material }
-        Object.assign(mesh, enabled ? item.timber : masonry)
+        const apply = enabled && !(keepLoggia && item.loggia)
+        if (apply) item.timber ??= { geometry: timberGeometry(masonry.geometry, part), material }
+        Object.assign(mesh, apply ? item.timber : masonry)
       }
     },
     dispose() {

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { dress, existingCover } from './aperture.js'
+import { isLoggiaWall, masonrySwatch } from './masonry.js'
 
 // Tileable swatches in metres. Colour and relief use exactly the same joints.
 // The second map packs height in red and roughness in green.
@@ -302,19 +303,20 @@ export function finishes(model) {
   // The shallow fanlight and sidelights share one gable in the model.
   // Lay the patterned dressings onto that wall in metres. The openings and
   // reveals remain in their original Archicad positions.
-  function gableMap(channel) {
-    const c = surface(2016, 1152)
+  function gableMap(channel, palette = surfaces) {
+    const detailed = palette !== surfaces
+    const c = detailed ? surface(3024, 1728) : surface(2016, 1152)
     c.scale(c.canvas.width / 9.45, -c.canvas.height / 5.4)
     c.translate(0, -5.175)
     const repeat = kind => {
-      const image = surfaces.get(kind)[channel].image
+      const image = palette.get(kind)[channel].image
       // The barn uses a quieter clay blend. Keep the mortar and bond
       // registered with the house while softening the colour of the bricks.
       let source = image
       if (kind === 'brick' && channel === 'map') {
         const clay = surface(image.width, image.height)
         clay.drawImage(image, 0, 0)
-        clay.fillStyle = '#bea27f4a'
+        clay.fillStyle = detailed ? '#bea27f1a' : '#bea27f4a'
         clay.fillRect(0, 0, image.width, image.height)
         source = clay.canvas
       }
@@ -389,6 +391,77 @@ export function finishes(model) {
     })
   }
 
+  // Break up repeated texture tiles across long stretches of masonry.
+  // Project weathering in world metres, so it wraps around corners and
+  // runs across joints. Reuse the sky's seamless noise sampler.
+  function weathering(noise) {
+    const enabled = { value: false }
+    for (const name of ['gable', 'flint', 'loggia', 'arch', 'brick', 'paving', 'tiles', 'barn tiles']) {
+      const material = surfaces.get(name)
+      if (!material) continue
+      const compile = material.onBeforeCompile
+      const key = material.customProgramCacheKey()
+      material.customProgramCacheKey = () => key + '-weather'
+      material.onBeforeCompile = (shader, renderer) => {
+        compile.call(material, shader, renderer)
+        shader.uniforms.weathered = enabled
+        shader.uniforms.patina = { value: noise }
+        shader.fragmentShader = 'uniform bool weathered; uniform sampler2D patina;\n' +
+          shader.fragmentShader.replace('#include <map_fragment>', `
+          #include <map_fragment>
+          if (weathered) {
+            vec3 p = cameraPosition - vViewPosition * mat3(viewMatrix);
+            vec2 at = vec2(p.x + p.z * .63, p.y + .72 * p.z) / 256.;
+            float patinaBase = texture2D(patina, at * 1.27).r;
+            float stain = texture2D(patina, at * vec2(9., 3.)).r;
+            float fleck = texture2D(patina, at * 45.).r;
+            float mineral = .29 * (patinaBase - .5) + .23 * (stain - .5) + .17 * (fleck - .5);
+            float base = (1. - smoothstep(-.13, .41, p.y)) * (1. - abs((normalize(vNormal) * mat3(viewMatrix)).y));
+            diffuseColor.rgb *= vec3(.92, .97, 1.) * (1. + mineral - .2 * base);
+          }`)
+      }
+    }
+    return value => { enabled.value = value }
+  }
+
+  // Keep each material instance so the original occlusion shader, picking
+  // IDs and the timber option's saved references survive a quality change.
+  const standard = new Map(), detailed = new Map(), extraTextures = []
+  function setMasonry(enabled) {
+    if (enabled && !detailed.size) {
+      const random = generator(1729)
+      for (const kind of ['brick', 'flint', 'arch', 'gable', 'loggia']) {
+        const material = surfaces.get(kind)
+        if (!material) continue
+        const { map, bumpMap, roughnessMap, bumpScale } = material
+        standard.set(kind, { map, bumpMap, roughnessMap, bumpScale })
+        if (kind === 'loggia') {
+          detailed.set(kind, detailed.get('brick'))
+          continue
+        }
+        const [colour, height] = kind === 'gable'
+          ? [gableMap('map', detailed), gableMap('bumpMap', detailed)]
+          : masonrySwatch(kind, random, surface)
+        if (kind !== 'arch') {
+          // The inner leaves sample the same plaster patch at 1.5× resolution.
+          for (const [ctx, tint] of [[colour, '#e9dfcd'], [height, '#80eb00']]) {
+            ctx.resetTransform()
+            ctx.fillStyle = tint
+            ctx.fillRect(0, 0, 6, 6)
+          }
+        }
+        const albedo = texture(colour, true), relief = texture(height, false)
+        extraTextures.push(albedo, relief)
+        detailed.set(kind, {
+          map: albedo, bumpMap: relief, roughnessMap: relief,
+          bumpScale: kind === 'flint' || kind === 'gable' ? .022 : .012
+        })
+      }
+    }
+    for (const [kind, maps] of enabled ? detailed : standard) Object.assign(surfaces.get(kind), maps)
+    return extraTextures
+  }
+
   model.traverse(node => {
     if (['A_SETOUTPT', 'A_HIDDEN', 'A_STRU-GRID'].includes(node.userData.layer)) node.visible = false
     if (!node.isMesh) return
@@ -436,6 +509,10 @@ export function finishes(model) {
       const gable = min.z < -10 && max.z < -10 && max.y > 4
       const partition = Math.min(max.x - min.x, max.z - min.z) < 0.25
       node.material = partition ? tint('plaster', 0xe4dac7) : finish(node, gable ? 'gable' : 'flint')
+      if (node.material.name === 'flint' && isLoggiaWall(owner.userData.guid)) {
+        if (!surfaces.has('loggia')) surfaces.set('loggia', node.material.clone())
+        node.material = surfaces.get('loggia')
+      }
     } else if (layer === 'A_ROOFS 2' && mat.name === 'Archicad 4653F6A5') {
       // The new barn has individually modelled tiles, unlike the house.
       // Use the same weathered clay at a slightly warmer value.
@@ -474,5 +551,5 @@ export function finishes(model) {
     node.receiveShadow = true
     node.castShadow = !node.material.transparent
   })
-  return { brick: surfaces.get('brick'), sash: surfaces.get('sash') }
+  return { brick: surfaces.get('brick'), sash: surfaces.get('sash'), setMasonry, weathering }
 }

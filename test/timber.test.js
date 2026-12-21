@@ -107,3 +107,21 @@ test('an unused option can be disposed before its first timber preview', () => {
   timberOption(model).dispose()
   unchanged(part)
 })
+
+test('the spring loggia stays in house brick while the barn switches to timber', () => {
+  const model = new Group()
+  const barn = wall(model, '7FB4FB8C', 'gable')
+  const loggia = ['804D5C41', 'A2A4366F', 'CFCBF93A'].map(id => wall(model, id, 'flint'))
+  const option = timberOption(model)
+  for (const enhanced of [true, false, true]) {
+    option.set(true, enhanced)
+    assert.equal(barn.mesh.material, option.material)
+    for (const item of loggia) {
+      if (enhanced) unchanged(item)
+      else assert.equal(item.mesh.material, option.material)
+    }
+  }
+  option.set(false, true)
+  unchanged(barn)
+  option.dispose()
+})
