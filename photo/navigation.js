@@ -7,6 +7,10 @@ const views = {
   aerial: { eye: [-53, 60, -109.5], target: [-19, 2.7, -1.5], fov: 31 },
   lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
   garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
+  east:   { eye: [-35.39, 1.85, 28.5], target: [-35.39, 4.38, 4], fov: 64 },
+  drive:  { eye: [-67, 1.8, 14], target: [-34, 3.78, 1.15], fov: 78 },
+  south:  { eye: [-71, .68, -3.68], target: [-47, 3.83, -3.68], fov: 56 },
+  cottage: { eye: [-40, 1.7, 11.65], target: [-22.5, 2.95, 11.65], fov: 63 },
   side:   { eye: [25, 8, 17], target: [-16, 1, -4], fov: 75 },
   barn:   { eye: [-10, 3, -31], target: [-5.1, 2.5, -7.5], fov: 64 },
   approach: { eye: [-3.5, 1.6, -21], target: [0.8, 2.1, -10], walk: true },
@@ -55,7 +59,9 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
       camera.bottom = -vertical / 2
     } else {
       camera.aspect = aspect
-      camera.fov = verticalFov(horizontal, aspect, mode === 'orbit')
+      // Wide laptop windows still need room for the chimney pots and steps.
+      const framing = mode === 'orbit' ? Math.min(aspect, 1.86) : aspect
+      camera.fov = verticalFov(horizontal, framing, mode === 'orbit')
     }
     camera.updateProjectionMatrix()
     schedule()

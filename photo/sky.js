@@ -42,7 +42,7 @@ export function springSky() {
       void main() {
         vec3 ray = normalize(direction);
         float h = max(0., ray.y);
-        float sun = max(0., dot(ray, normalize(vec3(29., 44., -33.))));
+        float sun = max(0., dot(ray, normalize(vec3(-29., 41., -36.))));
         vec3 horizon = vec3(.72, .83, .91);
         vec3 clearSky = mix(horizon, vec3(.048, .267, .635), smoothstep(0., .9, pow(h, .52)));
         vec2 p = 2.2 * ray.xz / (h + .055);

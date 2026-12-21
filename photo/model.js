@@ -3,6 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { finishes } from './finishes.js'
+import { addHouse } from './house.js'
+import { addCottage } from './cottage.js'
+import { addReflections } from './glazing.js'
+import { addOcclusion } from './occlusion.js'
 import { createGarden } from './garden.js'
 import { springSky } from './sky.js'
 import { navigation } from './navigation.js'
@@ -16,9 +20,9 @@ function afternoon(scene, renderer, sky) {
     // Place the bright part of the panorama on the sunlit side of the house.
     scene.environmentRotation.y = 1.46
   }
-  const ambient = new THREE.HemisphereLight(0xe6f1ff, 0xffe6c9, sky ? 0.65 : 1.03)
-  const sun = new THREE.DirectionalLight(0xfff0da, 2.75)
-  sun.position.set(14, 44, -33)
+  const ambient = new THREE.HemisphereLight(0xe6f1ff, 0xffe6c9, sky ? 0.55 : 1.03)
+  const sun = new THREE.DirectionalLight(0xffedcf, 3.12)
+  sun.position.set(-44, 41, -36)
   sun.target.position.set(-15, 0, 0)
   const resolution = Math.min(renderer.capabilities.maxTextureSize, matchMedia('(pointer: coarse)').matches ? 2048 : 4096)
   sun.castShadow = true
@@ -29,7 +33,7 @@ function afternoon(scene, renderer, sky) {
   sun.shadow.camera.updateProjectionMatrix()
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
-  const fill = new THREE.DirectionalLight(0xe1edff, 0.42)
+  const fill = new THREE.DirectionalLight(0xfff6ee, 0.85)
   fill.position.set(-4, 6, 8)
   scene.add(ambient, sun.target, sun, fill)
   return sun
@@ -38,7 +42,8 @@ function afternoon(scene, renderer, sky) {
 export async function createModel(root, bytes) {
   const $ = id => root.querySelector('#' + id)
   const canvas = $('canvas'), stage = $('model-stage'), clip = $('clip'), height = $('height')
-  const trees = $('trees'), info = $('info'), planting = $('planting')
+  const trees = $('trees'), info = $('info'), planting = $('planting'), details = $('details')
+  const facades = []
   const scene = new THREE.Scene(), ray = new THREE.Raycaster()
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5)
   const dome = springSky()
@@ -94,7 +99,7 @@ export async function createModel(root, bytes) {
     for (const hit of ray.intersectObject(model, true)) {
       if (clip.checked && hit.point.y > plane.constant) continue
       let owner = hit.object
-      while (owner && !owner.userData.guid) owner = owner.parent
+      while (owner && !owner.userData.guid && !facades.includes(owner)) owner = owner.parent
       if (owner?.visible && hit.object.visible) return { owner, point: hit.point }
     }
   }
@@ -103,6 +108,13 @@ export async function createModel(root, bytes) {
     clearSelection()
     const hit = pick(e)
     if (!hit) return
+    if (facades.includes(hit.owner)) {
+      $('category').textContent = 'House details'
+      $('elementName').textContent = hit.owner.name
+      $('detail').textContent = 'Estimated from photographs · Switch off House details to inspect the BIMx wall.'
+      info.hidden = false
+      return
+    }
     hit.owner.traverse(n => {
       if (!n.isMesh) return
       highlighted.push([n, n.material])
@@ -122,8 +134,15 @@ export async function createModel(root, bytes) {
     dome.visible = showSite && nav.camera.isPerspectiveCamera
     scene.fog = showSite ? fog : null
     const visible = showSite && planting.checked
+    const detailed = showSite && details.checked
+    for (const facade of facades) {
+      if (facade.visible !== detailed) renderer.shadowMap.needsUpdate = true
+      facade.visible = detailed
+    }
+    details.disabled = !showSite
     if (visible !== garden.visible) renderer.shadowMap.needsUpdate = true
     garden.visible = visible
+    if (garden.userData.contextSlab) garden.userData.contextSlab.visible = !visible
     planting.disabled = !showSite
     schedule()
   }
@@ -146,7 +165,7 @@ export async function createModel(root, bytes) {
 
   function reset() {
     clip.checked = trees.checked = false
-    planting.checked = true
+    planting.checked = details.checked = true
     height.value = 1.5
     greenery()
     nav.setView('aerial')
@@ -196,7 +215,7 @@ export async function createModel(root, bytes) {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
     renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 1.04
+    renderer.toneMappingExposure = 1.09
     on(canvas, 'webglcontextlost', () => root.dispatchEvent(new Event('modelerror')))
     const manager = new THREE.LoadingManager()
     manager.setURLModifier(url => {
@@ -206,14 +225,18 @@ export async function createModel(root, bytes) {
     const skyPromise = new RGBELoader().loadAsync(new URL(skyURL, import.meta.url).href).catch(() => null)
     model = (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')).scene
     trackResources(model)
-    finishes(model)
+    const palette = finishes(model)
+    facades.push(addHouse(model, palette), addCottage(model))
     trackResources(model)
     model.updateMatrixWorld(true)
     garden = createGarden(model)
+    const occlusion = addOcclusion(model, garden)
+    if (occlusion) textures.add(occlusion)
     trackResources(garden)
     scene.add(model, garden, dome)
     sky = await skyPromise
     sun = afternoon(scene, renderer, sky)
+    addReflections(model, sky)
     nav = navigation(root, { on, schedule, pick, inspect, clear: clearSelection, reset, onPlace })
     observer = new ResizeObserver(resize)
     observer.observe(stage)
@@ -222,6 +245,7 @@ export async function createModel(root, bytes) {
     on(clip, 'change', cut)
     on(trees, 'change', greenery)
     on(planting, 'change', surroundings)
+    on(details, 'change', () => { clearSelection(); surroundings() })
     on($('dismiss'), 'click', clearSelection)
     reset()
     return { dispose, resize, setView: nav.setView, stop: nav.stop }

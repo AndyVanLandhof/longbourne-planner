@@ -3,8 +3,8 @@ import * as THREE from 'three'
 // Tileable swatches in metres. Colour and relief use exactly the same joints.
 // The second map packs height in red and roughness in green.
 const repeats = {
-  brick: [2.7, 1.8], flint: [2.7, 1.8], tiles: [2.7, 1.12],
-  paving: [3.6, 2.4], gravel: [2.4, 1.6], grass: [4.8, 4.8], gable: [9.45, 5.4]
+  brick: [2.7, 1.8], arch: [2.7, .25], flint: [2.7, 1.8], tiles: [2.7, 1.12],
+  zinc: [2.4, 2.4], paving: [3.6, 2.4], gravel: [2.4, 1.6], grass: [4.8, 4.8], gable: [9.45, 5.4]
 }
 
 function surface(width, height) {
@@ -23,9 +23,9 @@ function generator(seed) {
   }
 }
 
-function grain(random) {
-  const ctx = surface(256, 256)
-  const pixels = ctx.createImageData(256, 256)
+function grain(random, size) {
+  const ctx = surface(size, size)
+  const pixels = ctx.createImageData(size, size)
   for (let i = 0; i < pixels.data.length; i += 4) {
     const level = random() * 255
     pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = level
@@ -41,13 +41,16 @@ function weather(ctx, noise, amount) {
   const { width, height } = ctx.canvas
   ctx.save()
   ctx.globalCompositeOperation = 'overlay'
-  const pattern = ctx.createPattern(noise, 'repeat')
-  ctx.fillStyle = pattern
-  for (const [size, strength] of [[12, 0.05], [48, 0.08], [160, 0.09], [width, 0.17]]) {
-    pattern.setTransform(new DOMMatrix().scale(width / size, height / size))
-    ctx.globalAlpha = strength * amount
+  // Interpolate through the edge texels so the relief has no tile seams.
+  const weights = [0.055, 0.07, 0.09, 0.17]
+  noise.forEach((grain, i) => {
+    const pattern = ctx.createPattern(grain, 'repeat')
+    const repeats = i === 3 ? 2 : 1
+    pattern.setTransform(new DOMMatrix().scale(width / (repeats * grain.width), height / (repeats * grain.height)))
+    ctx.fillStyle = pattern
+    ctx.globalAlpha = weights[i] * amount
     ctx.fillRect(0, 0, width, height)
-  }
+  })
   ctx.restore()
 }
 
@@ -61,7 +64,7 @@ function texture(ctx, colour) {
 
 function swatch(kind, random, noise) {
   const turf = kind === 'grass'
-  const width = turf ? 768 : 864, height = turf ? 768 : 576
+  const width = turf ? 1024 : 864, height = turf ? 1024 : 576
   const c = surface(width, height), h = surface(width, height)
   const pick = colours => colours[Math.floor(random() * colours.length)]
   const fill = (colour, relief, x, y, w, d) => {
@@ -72,14 +75,19 @@ function swatch(kind, random, noise) {
   }
 
   if (turf) {
-    fill('#617d39', '#7bf600', 0, 0, width, height)
-    for (let x = 0; x < width; x += width / 2) {
-      fill('#6b8641', '#7bf600', x, 0, width / 4, height)
+    // Soft swathes of cut grass. Colour covers an area much larger than
+    // the individual blades and the relief, including the extended lawn.
+    fill('#527137', '#7bf600', 0, 0, width, height)
+    const swath = c.createLinearGradient(0, 0, width, 0)
+    for (let n = 0; n <= 16; n++) {
+      swath.addColorStop(n / 16, n % 2 ? '#617f3b' : '#547431')
     }
+    c.fillStyle = swath
+    c.fillRect(0, 0, width, height)
     // Lay fine strokes in batches. The lower mip levels blend into a lawn.
     for (const tone of ['#355629', '#8d9f4e', '#b3b658', '#344e22']) {
       c.strokeStyle = tone
-      c.globalAlpha = 0.55
+      c.globalAlpha = 0.42
       c.beginPath()
       for (let n = 0; n < 17000; ++n) {
         const x = random() * width, y = random() * height
@@ -89,6 +97,14 @@ function swatch(kind, random, noise) {
       c.stroke()
     }
     c.globalAlpha = 1
+  } else if (kind === 'arch') {
+    // A single course of rubbed brick with close lime joints.
+    fill('#c7b298', '#56f600', 0, 0, width, height)
+    for (let i = 0; i < 36; i++) {
+      const face = pick(['#9e533b', '#ad5e41', '#985139', '#ab593d', '#8e4934'])
+      fill(face, '#b7da00', i * 24 + 1, 0, 21.8, height)
+      fill('#ebbd943e', '#93d400', i * 24 + 1, 0, 1.2, height)
+    }
   } else if (kind === 'flint') {
     const stones = ['#686a69', '#94887b', '#b7ad99', '#828686', '#bfb49e', '#95918a', '#494b4d', '#b0a998', '#c6bba4']
     fill('#cbbfa8', '#45f400', 0, 0, width, height)
@@ -126,15 +142,42 @@ function swatch(kind, random, noise) {
       }
     }
   } else if (kind === 'tiles') {
-    const clay = ['#784433', '#804433', '#693f34', '#83493a', '#90523d', '#724436']
-    fill('#392520', '#20eb00', 0, 0, width, height)
+    // Plain clay tiles lap over a darker, recessed course. The staggered
+    // bond runs continuously over the UV seam on the half-tile rows.
+    const clay = ['#69463c', '#694237', '#533c39', '#61423b', '#894f39', '#704940', '#58413d', '#785347']
+    fill('#251c1a', '#27eb00', 0, 0, width, height)
     for (let r = 0; r < 16; r++) {
-      for (let x = -(r % 2) * 27; x < width; x += 54) {
-        const y = r * 36, d = 32 + random() * 2
-        fill(pick(clay), '#adc500', x, y, 53, d)
-        fill('#190e0c50', '#69eb00', x, y, 53, 5)
-        fill('#ffe3b52a', '#c8ca00', x, y + d - 2, 53, 2)
+      for (let col = 0; col < 16; col++) {
+        const x = col * 54 - (r % 2) * 27
+        const y = r * 36, d = 31.5 + random() * 3.4
+        const shade = pick(clay)
+        const lap = c.createLinearGradient(0, y, 0, y + d)
+        lap.addColorStop(0, '#2d201f')
+        lap.addColorStop(0.32, shade)
+        lap.addColorStop(0.89, shade)
+        lap.addColorStop(1, '#a57857')
+        for (const u of x < 0 ? [x, width + x] : [x]) {
+          fill(lap, '#9ebd00', u, y, 53, d)
+          fill('#190e0c50', '#61e800', u, y, 53, 4)
+          fill('#ffe3b520', '#c8ca00', u, y + d - 1.5, 52, 1.5)
+        }
+        // Sparse lichen gathering by the worn edge.
+        if (random() < 0.42) {
+          const centre = x + random() * 52
+          for (let i = 0; i < 18; i++) {
+            c.fillStyle = pick(['#ae996266', '#4a492da0', '#97874f70'])
+            const size = 0.7 + random() * 3
+            c.fillRect(centre + random() * 14 - 7, y + d - random() * 10, size, size)
+          }
+        }
       }
+    }
+  } else if (kind === 'zinc') {
+    // Low lead-grey roofs and raised seams on the link and loggia.
+    fill('#767679', '#80b600', 0, 0, width, height)
+    for (let x = 0; x < width; x += 216) {
+      fill('#545458', '#60b400', x, 0, 7, height)
+      fill('#afada9', '#dfa000', x + 7, 0, 4, height)
     }
   } else if (kind === 'gravel') {
     fill('#a49882', '#45e000', 0, 0, width, height)
@@ -161,8 +204,9 @@ function swatch(kind, random, noise) {
       }
     }
   } else {
-    const red = ['#b45837', '#a9553e', '#994c39', '#bb6542', '#974639', '#a24f38']
-    fill('#bba991', '#3bf600', 0, 0, width, height)
+    const red = ['#ad5035', '#a34731', '#993b2b', '#b05538', '#973928', '#ad4a37', '#a13b27', '#85372c']
+    const blue = ['#52444b', '#44404a', '#584b4e', '#59494b']
+    fill('#b9a589', '#3bf600', 0, 0, width, height)
     // Flemish bond. The occasional blue-black header is characteristic of
     // the existing house. A broken arris catches light above recessed mortar.
     for (let row = 0; row < 24; ++row) {
@@ -173,8 +217,24 @@ function swatch(kind, random, noise) {
           for (let i = 0; i <= 8; ++i) path.lineTo(start + 1.5 + (span - 3) * i / 8, top + random() * 1.1)
           for (let i = 8; i >= 0; --i) path.lineTo(start + 1.5 + (span - 3) * i / 8, top + 21 - random() * 1.2)
           path.closePath()
-          c.fillStyle = span === 36 && random() < 0.12 ? '#60585b' : pick(red)
+          const face = span === 36 && random() < 0.19 ? pick(blue) : pick(red)
+          c.strokeStyle = '#69392472'
+          c.lineWidth = 1.4
+          c.stroke(path)
+          c.fillStyle = face
           c.fill(path)
+          // Creases and flecks in hand-moulded clay. Keep them inside
+          // the arrises so the lime mortar reads separately in close-up.
+          for (let i = 0; i < 7; i++) {
+            const x = start + 4 + random() * (span - 16)
+            const y = top + 3 + random() * 14
+            c.strokeStyle = random() < 0.6 ? '#3d1f1a42' : '#fed6b13d'
+            c.lineWidth = 0.5 + random()
+            c.beginPath()
+            c.moveTo(x, y)
+            c.quadraticCurveTo(x + 6, y - 2, x + 2 + random() * 9, y - 1 + random() * 3)
+            c.stroke()
+          }
           h.fillStyle = pick(['#afdc00', '#b9d100', '#aed800'])
           h.fill(path)
           h.strokeStyle = '#82d900'
@@ -184,14 +244,14 @@ function swatch(kind, random, noise) {
       }
     }
   }
-  weather(c, noise, turf ? 1.8 : kind === 'paving' ? 0.62 : 1)
+  weather(c, noise, turf ? 1.28 : kind === 'paving' || kind === 'zinc' ? 0.54 : 1.2)
   weather(h, noise, turf ? 1.6 : 0.72)
   return [c, h]
 }
 
 // Supply missing UVs in local metres. Use the dominant face direction so
 // roof tiles follow each pitched plane and wall courses line up at corners.
-function project(mesh, kind, inside) {
+export function project(mesh, kind, inside) {
   const geometry = mesh.geometry
   const { position, normal } = geometry.attributes
   const [width, height] = repeats[kind]
@@ -204,6 +264,17 @@ function project(mesh, kind, inside) {
       // Inner leaf of the same wall. Its UVs sample a lime-plaster swatch.
       uv[i * 2] = 2 / inside.width
       uv[i * 2 + 1] = 1 - 2 / inside.height
+    } else if (kind === 'arch') {
+      // Follow the shallow crown and its two tighter shoulders. The
+      // radii and springing points come from the existing Beam-014.
+      const dx = Math.abs(x - .9)
+      const angle = Math.atan2(dx, y + .748)
+      const shoulder = Math.atan2(dx - 1.45, y - 2.16)
+      const along = 3.625 * Math.min(angle, .463) + .375 * Math.max(0, shoulder - .463)
+      uv[i * 2] = (Math.sign(x - .9) * along + .0375) / width
+      // The crown has long triangles whose vertices all sit on the
+      // outer arc. Use planar grain to avoid pinching it to a single row.
+      uv[i * 2 + 1] = y + z
     } else if (kind === 'gable') {
       uv[i * 2] = (x + 3.76) / 9.45
       uv[i * 2 + 1] = (y + 0.225) / 5.4
@@ -225,7 +296,7 @@ export function finishes(model) {
     return surfaces.get(name)
   }
   const random = generator(73)
-  const noise = grain(random)
+  const noise = [8, 32, 128, 512].map(size => grain(random, size))
   // The shallow fanlight and sidelights share one gable in the model.
   // Lay the patterned dressings onto that wall in metres. The openings and
   // reveals remain in their original Archicad positions.
@@ -235,7 +306,17 @@ export function finishes(model) {
     c.translate(0, -5.175)
     const repeat = kind => {
       const image = surfaces.get(kind)[channel].image
-      const pattern = c.createPattern(image, 'repeat')
+      // The barn uses a quieter clay blend. Keep the mortar and bond
+      // registered with the house while softening the colour of the bricks.
+      let source = image
+      if (kind === 'brick' && channel === 'map') {
+        const clay = surface(image.width, image.height)
+        clay.drawImage(image, 0, 0)
+        clay.fillStyle = '#bea27f4a'
+        clay.fillRect(0, 0, image.width, image.height)
+        source = clay.canvas
+      }
+      const pattern = c.createPattern(source, 'repeat')
       pattern.setTransform(new DOMMatrix().scale(2.7 / image.width, 1.8 / image.height))
       return pattern
     }
@@ -297,8 +378,10 @@ export function finishes(model) {
       height.fillRect(0, 0, 4, 4)
     }
     const bumpMap = texture(height, false)
+    const map = texture(colour, true)
+    if (kind === 'grass') map.repeat.setScalar(0.25)
     tint(kind, 0xffffff, {
-      map: texture(colour, true), bumpMap,
+      map, bumpMap,
       bumpScale: kind === 'grass' ? 0.004 : kind === 'flint' || kind === 'gable' ? 0.014 : 0.008,
       roughness: 1, roughnessMap: bumpMap
     })
@@ -317,10 +400,22 @@ export function finishes(model) {
     // Match the original Archicad surface where the same slab includes
     // several distinct finishes (stone, planting, soil and deck).
     const stone = mat.name === 'Archicad A00B62FB'
-    if (opening && mat.transparent) {
-      node.material = tint('glass', 0x537180, {
-        transparent: true, opacity: 0.43, depthWrite: false,
-        roughness: 0.075, metalness: 0.56, envMapIntensity: 1.3, side: THREE.FrontSide
+    if (type === 'Beam' && id === 'Beam-014' && stone && bounds?.min.z < -10.8) {
+      node.material = finish(node, 'arch')
+    } else if (type === 'Roof' && layer === 'A_FLOOR' && mat.name === 'Archicad 3EAC13DF') {
+      node.material = tint('lantern glass', 0x71818a, {
+        roughness: .1, metalness: .4, userData: { glazing: true }
+      })
+    } else if (opening && mat.transparent && existing) {
+      // The existing rooms are empty in the export. Shade behind the sashes
+      // so opposite brick walls don't show through the glass.
+      node.material = tint('house glass', 0x434744, {
+        roughness: .16, metalness: .22, userData: { glazing: true }
+      })
+    } else if (opening && mat.transparent) {
+      node.material = tint('glass', 0x546568, {
+        userData: { glazing: true }, transparent: true, opacity: 0.46, depthWrite: false,
+        roughness: 0.075, metalness: 0.56, envMapIntensity: 1.65, side: THREE.FrontSide
       })
     } else if (opening && !mat.map) {
       const steel = !existing || ['WD-107', 'WD-108', 'DR-606'].includes(id)
@@ -334,8 +429,21 @@ export function finishes(model) {
       const gable = min.z < -10 && max.z < -10 && max.y > 4
       const partition = Math.min(max.x - min.x, max.z - min.z) < 0.25
       node.material = partition ? tint('plaster', 0xe4dac7) : finish(node, gable ? 'gable' : 'flint')
+    } else if (layer === 'A_ROOFS 2' && mat.name === 'Archicad 4653F6A5') {
+      // The new barn has individually modelled tiles, unlike the house.
+      // Use the same weathered clay at a slightly warmer value.
+      const tiles = finish(node, 'tiles')
+      node.material = tint('barn tiles', new THREE.Color(1.35, 1.18, 1.06), {
+        map: tiles.map, bumpMap: tiles.bumpMap, bumpScale: 0.003,
+        roughnessMap: tiles.roughnessMap, roughness: 1
+      })
     } else if (type === 'Roof' && layer === 'A_ROOFS' && !mat.transparent && bounds?.max.y > 3.5) {
       node.material = finish(node, 'tiles')
+    } else if (layer === 'A_ROOFS 2' && mat.name === 'Archicad EC83116B') {
+      node.material = tint('ridge', 0x65473a)
+    } else if (layer === 'A_ROOF TREATMENT' ||
+      (layer === 'A_ROOF FINISH' && ['Archicad EC83116B', 'Archicad F6895C72'].includes(mat.name))) {
+      node.material = finish(node, 'zinc')
     } else if (layer === 'A_POND' && mat.transparent) {
       node.material = tint('water', 0x469497, {
         transparent: true, opacity: 0.48, depthWrite: false, side: THREE.FrontSide,
@@ -359,4 +467,5 @@ export function finishes(model) {
     node.receiveShadow = true
     node.castShadow = !node.material.transparent
   })
+  return { brick: surfaces.get('brick'), sash: surfaces.get('sash') }
 }

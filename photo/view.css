@@ -84,7 +84,7 @@ output{font:12px var(--f-num);width:7ch;text-align:right}
 [data-move=back]{grid-area:2/2}
 #model-stage:not([data-mode=orbit]) #info{bottom:112px}
 #model-stage:not([data-mode=orbit]) #canvas{cursor:move}
-@media(max-width:1170px){
+@media(max-width:1280px){
   #model footer{justify-content:center;gap:4px 16px}
   #model footer .caption{display:none}
   #help{text-align:center}

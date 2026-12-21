@@ -1,10 +1,10 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // An illustrative landscape around the existing site mesh. All distances are
 // in metres. No bitmaps, survey data or additional requests are required.
 const { sin, cos, PI } = Math
 const { smoothstep } = THREE.MathUtils
-const turfLevel = -0.121
 
 function paint(size, draw) {
   const canvas = document.createElement('canvas')
@@ -28,7 +28,7 @@ function spray(random) {
     for (let i = 0; i < 70; i++) {
       const a = random() * PI * 2, r = Math.sqrt(random()) * 191
       const x = 256 + cos(a) * r, y = 256 + sin(a) * r
-      const light = 63 - y * 0.075 + random() * 36
+      const light = 61 - y * 0.108 + random() * 47
       c.strokeStyle = '#444034'
       c.lineWidth = 0.65
       c.beginPath()
@@ -38,7 +38,7 @@ function spray(random) {
       for (let j = 0; j < 68; j++) {
         const angle = random() * 2 * PI, size = random() * 53
         const dy = sin(angle) * size
-        dot(x + cos(angle) * size, y + dy, 2.1 + random() * 6, light - dy * 0.38 + random() * 25)
+        dot(x + cos(angle) * size, y + dy, 1.2 + random() * 5, light - dy * 0.38 + random() * 25)
       }
     }
     // Give clear texels neutral colour. Otherwise black fringes appear around
@@ -89,7 +89,11 @@ function level(x, z) {
   const distance = Math.hypot(x + 14, z)
   const bank = smoothstep(x, 16, 18) * (1 - smoothstep(x, 38, 47)) * (1 - smoothstep(Math.abs(z), 32, 39))
   const ridge = 0.46 + 0.18 * sin(x / 23) + 0.14 * cos(z / 38) + 0.23 * sin((x + z) / 53)
-  return -0.218 + 0.64 * bank + smoothstep(distance, 65, 245) * 45 * ridge
+  // A lower lawn wraps the retaining wall, blending back into the fields.
+  const returnWidth = 0.4 + 12 * (1 - smoothstep(z, -39, -27))
+  const lower = (1 - smoothstep(x, -23.7 - returnWidth, -23.7)) * smoothstep(x, -97, -78)
+    * (1 - smoothstep(z, 5, 10)) * smoothstep(z, -53, -32)
+  return -0.218 - lower * 1.36 + 0.64 * bank + smoothstep(distance, 65, 245) * 45 * ridge
 }
 
 function ground(model) {
@@ -105,7 +109,7 @@ function ground(model) {
     if (bounds.min.y < -2) lower.union(bounds)
   })
   const coords = (lo, hi) => {
-    const values = new Set()
+    const values = new Set([-24.1, -23.7, 5, 10])
     for (let i = -75; i <= 75; i++) {
       values.add(i * (Math.abs(i) < 31 ? 2 : 2 + (Math.abs(i) - 30) * 0.115))
     }
@@ -126,17 +130,6 @@ function ground(model) {
     if (x >= lower.min.x && x < lower.max.x && z >= lower.min.z && z < lower.max.z) return
     indices.push(k, l, k + 1, k + 1, l, l + 1)
   }))
-  // Continue the west lawn over the bare context slab. Keep the terrace and
-  // gravel court clear. A tiny step avoids coincident faces at orbit distance.
-  function turf(x0, z0, x1, z1) {
-    const i = positions.length / 3
-    vertex(x0, turfLevel, z0); vertex(x1, turfLevel, z0)
-    vertex(x0, turfLevel, z1); vertex(x1, turfLevel, z1)
-    indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3)
-  }
-  turf(-60, -27, -15.78, -15)
-  turf(-60, -15, -49, 32)
-  turf(-49, 23, -31, 32)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
@@ -156,6 +149,113 @@ function ground(model) {
   const mesh = new THREE.Mesh(geometry, material)
   mesh.receiveShadow = true
   return mesh
+}
+
+// Photo-based garden levels. The architect's context surface is a single
+// horizontal slab. Substitute the court and lower lawns only in garden mode.
+function terraces(group, model, random) {
+  const materials = {}
+  model.traverse(node => {
+    if (!node.isMesh) return
+    const { name } = node.material
+    if (name) materials[name] = node.material
+    if (name === 'gravel' && new THREE.Box3().setFromObject(node).min.x < -50) {
+      group.userData.contextSlab = node
+    }
+  })
+  const brick = materials.brick.clone()
+  brick.color.setHex(0xb59e8b)
+  const stone = materials.paving
+  const gravel = materials.gravel.clone()
+  // Break up the rings that specular gravel can form at grazing angles.
+  gravel.bumpScale *= 0.16
+  gravel.roughnessMap = null
+  const metal = new THREE.MeshStandardMaterial({ color: 0x292925, roughness: 0.52, metalness: 0.48 })
+  const soil = new THREE.MeshLambertMaterial({ color: 0x4e402b })
+  const hedgeMap = paint(256, c => {
+    c.fillStyle = '#21321a'
+    c.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 9400; i++) {
+      c.fillStyle = `hsl(${75 + 41 * random()}, 36%, ${13 + random() * 22}%)`
+      c.fillRect(random() * 256, random() * 256, random() * 4, random() * 6)
+    }
+  })
+  hedgeMap.wrapS = hedgeMap.wrapT = THREE.RepeatWrapping
+  const hedge = new THREE.MeshLambertMaterial({ map: hedgeMap })
+  const byMaterial = new Map()
+  // Batch the masonry, stone treads and ironwork in world space with
+  // continuous coursing and a single draw per finish.
+  function block(material, x, z, width, depth, bottom, top, slope = 0) {
+    const geometry = new THREE.BoxGeometry(width, top - bottom, depth)
+    geometry.translate(x, (bottom + top) / 2, z)
+    const { position, normal, uv } = geometry.attributes
+    const [u, v] = material === brick ? [2.7, 1.8] : material === stone ? [3.6, 2.4] : material === gravel ? [2.4, 1.6] : [1, 1]
+    for (let i = 0; i < position.count; i++) {
+      const px = position.getX(i), pz = position.getZ(i)
+      position.setY(i, position.getY(i) + (pz - z) * slope)
+      uv.setXY(i, (normal.getX(i) ? pz : px) / u, (normal.getY(i) ? pz : position.getY(i)) / v)
+    }
+    if (!byMaterial.has(material)) byMaterial.set(material, [])
+    byMaterial.get(material).push(geometry)
+  }
+  // Terrace, forecourt, gravel drive with pale edging, and the return to
+  // the garage. Retain the original slab beneath the conservatory opening.
+  block(stone, -36.68, -5.43, 25.24, 19.14, -1.62, -0.15)
+  block(stone, -19.94, -13.61, 8.25, 2.8, -0.55, -0.15)
+  block(stone, -19.94, -2.20, 8.25, 8.24, -0.48, -0.15)
+  block(stone, -23.30, 3.02, 1.52, 2.18, -0.48, -0.15)
+  block(gravel, -35.9, 12.03, 26.8, 15.82, -0.38, -0.15)
+  block(stone, -35.9, 5.06, 26.8, 2.02, -0.17, -0.136)
+  block(gravel, -25.31, 23.03, 48, 6.20, -0.39, -0.15)
+  block(gravel, -66.65, 14, 34.7, 3.68, -0.38, -0.15)
+  for (const z of [12.03, 15.97]) block(stone, -66.65, z, 34.7, 0.26, -0.38, -0.13)
+  for (const z of [10, 18]) block(hedge, -49.65, z, 1.2, 3.7, -0.49, 1.42)
+  block(hedge, -49.65, 24, 1.2, 9, -0.47, 1.42)
+  block(hedge, -64.4, 6.1, 29.3, 1.16, -1.72, 1.15)
+  for (const x of [-44, -27]) block(soil, x, 4.66, 5.6, 1.18, -0.15, -0.111)
+  // South wall, east return and west terrace overlooking the lawn.
+  for (const [a, b] of [[-15.15, -1.25], [0.97, 6.71]]) {
+    block(brick, -49.31, (a + b) / 2, 0.34, b - a, -1.71, -0.09)
+    block(brick, -49.31, (a + b) / 2, 0.39, b - a, -0.09, -0.032)
+  }
+  block(brick, -49.31, 6.87, 0.4, 2.92, -1.71, 1.02)
+  block(brick, -49.31, 8.38, 0.61, 0.61, -0.73, 1.42)
+  block(stone, -49.31, 8.38, 0.71, 0.71, 1.42, 1.52)
+  for (const [a, b] of [[-49.29, -37.16], [-33.59, -23.81]]) {
+    block(brick, (a + b) / 2, -15.03, b - a, 0.34, -1.69, -0.091)
+    block(brick, (a + b) / 2, -15.03, b - a, 0.39, -0.091, -0.033)
+  }
+  block(stone, -35.38, -15.1, 3.61, 0.2, -1.62, -0.15)
+  block(brick, -23.91, -20.9, 0.28, 12.18, -1.69, 0.155)
+  // Stair by the south French doors with iron balustrade along its outer edge.
+  const rise = 0.175, run = 0.29, landing = -1.25
+  block(brick, -50, -0.14, 1.4, 2.22, -1.7, -0.214)
+  block(stone, -50.02, -0.14, 1.44, 2.22, -0.214, -0.15)
+  for (let i = 1; i < 8; i++) {
+    const z = landing - run * (i - 0.5), y = -0.15 - rise * i
+    block(brick, -50.08, z, 1.25, run, -1.68, y - 0.06)
+    block(stone, -50.09, z - 0.016, 1.29, run + 0.032, y - 0.06, y)
+    const depth = -15.20 - run * (i - 0.5)
+    block(brick, -35.38, depth, 3.85, run, -1.68, y - 0.06)
+    block(stone, -35.38, depth - 0.016, 3.85, run + 0.032, y - 0.06, y)
+    for (const x of [-37.20, -33.56]) block(brick, x, depth, 0.28, run, y - 0.06, y + 0.38)
+  }
+  for (let i = -14; i <= 14; i++) {
+    const z = landing + run * i / 2
+    const base = -0.15 + Math.floor(Math.min(0, i / 2)) * rise
+    block(metal, -50.68, z, 0.017, 0.017, base, 0.9 + Math.min(0, i * rise / 2))
+  }
+  block(metal, -50.68, landing + run * 3.6, 0.048, 7.2 * run, 0.877, 0.923)
+  block(metal, -50.68, landing - run * 3.55, 0.048, 7.1 * run, 0.877 - rise * 3.55, 0.923 - rise * 3.55, rise / run)
+  block(metal, -50.1, 0.83, 1.19, 0.048, 0.877, 0.923)
+  for (let i = 1; i <= 8; i++) block(metal, -50.68 + i * 0.145, 0.83, 0.017, 0.017, -0.15, 0.90)
+  for (const [material, parts] of byMaterial) {
+    const mesh = new THREE.Mesh(mergeGeometries(parts), material)
+    mesh.receiveShadow = true
+    mesh.castShadow = true
+    group.add(mesh)
+    for (const part of parts) part.dispose()
+  }
 }
 
 export function createGarden(model) {
@@ -237,9 +337,8 @@ export function createGarden(model) {
     bark(new THREE.Color(0x59432c).multiplyScalar(between(0.68, 1.2)))
   }
   function tree(x, z, h, flowering = false) {
-    const y = x > 16 && x < 37 && Math.abs(z) < 28 ? 0.49 :
-      (x < -49 || x < -31 && z > 23) && z > -27 && z < 32 ? turfLevel : level(x, z)
-    const tone = new THREE.Color(flowering ? 0xffeddc : [0xa4b747, 0xc1c459, 0x8db059, 0x80a349][Math.floor(random() * 4)])
+    const y = x > 16 && x < 37 && Math.abs(z) < 28 ? 0.49 : level(x, z)
+    const tone = new THREE.Color(flowering ? 0xffeddc : [0x829341, 0x9ca448, 0x759554, 0x658a38][Math.floor(random() * 4)])
     const base = new THREE.Vector3(x, y - 0.2, z)
     const trunk = new THREE.Vector3(x + between(-0.04, 0.04) * h, y + h * between(0.18, 0.29), z)
     const crown = between(0.7, 1.25)
@@ -259,7 +358,7 @@ export function createGarden(model) {
         end.z -= cos(a) * j * h * 0.105
         end.y += between(-0.085, 0.085) * h
         branch(fork, end, h * 0.008)
-        const sun = 0.67 + 0.31 * cos(a + 0.9) + i * 0.055
+        const sun = 0.48 - 0.29 * cos(a - 0.9) + i * 0.083
         const tint = tone.clone().multiplyScalar(sun * between(0.68, 1.2))
         cloud(end.x, end.y, end.z, h * between(0.31, 0.43), h * between(0.26, 0.4), tint)
       }
@@ -268,7 +367,7 @@ export function createGarden(model) {
   // The lawn is kept clear along the west approach and through the axis of
   // the garden doors. Lower accents give way to larger specimen trees.
   for (const [x, z, h] of [
-    [-56, -21, 13], [-54, 7, 11], [-52, 24, 17], [-40, 29, 9],
+    [-74, -25, 16], [-83, 5, 13], [-66, 32, 17], [-55, 35, 11],
     [-31, 38, 14], [-13, 38, 11], [-4, 33, 13], [8, 26, 10],
     [35, 18, 14], [36, 2, 10], [31, -21, 14], [18, -38, 16],
     [-49, 39, 14], [-39, 41, 16], [-60, 31, 11], [-36, 46, 22],
@@ -276,7 +375,7 @@ export function createGarden(model) {
   ]) tree(x, z, h)
   tree(29, -6, 6, true)
   tree(6, 17, 5, true)
-  tree(-52, -8, 6, true)
+  tree(-81, -16, 8, true)
 
   function border(x, z, dx, dz, hedge = false, y = -0.15) {
     const n = Math.ceil(Math.hypot(dx, dz) / (hedge ? 0.5 : 0.26))
@@ -293,25 +392,20 @@ export function createGarden(model) {
       }
     }
   }
-  border(-48, -14.6, 10.4, 0, false, turfLevel)
-  border(-48, -15.1, 10.4, 0, false, turfLevel)
-  border(-32.5, -14.6, 13.6, 0, false, turfLevel)
-  border(-32.5, -15.1, 13.6, 0, false, turfLevel)
-  border(-48, -13, 0, 17)
+  border(-48, -14.36, 10.4, 0)
+  border(-32.5, -14.36, 8.44, 0)
+  border(-48.5, -13.6, 0, 8.8)
+  border(-48.5, 1.85, 0, 1.9)
   border(5.6, -13.6, 9, 0)
   border(4, -12.95, 10, 0)
   border(5.8, -9.5, 3.5, 0)
   border(1, 18.8, 15, 0, false, 0.49)
   border(15.2, -20, 0, 6)
   border(-15, 20.8, 31, 0, true, -0.15)
-  border(-49.6, -12, 0, 35, true)
   border(39, -28, 0, 52, true, 0.4)
   border(-22.6, -28.3, 20.5, 0, false, -0.21)
   border(-22.8, -27.8, 21, 0, false, -0.21)
-  border(-43, 28, 9.5, 0, true, turfLevel)
-  border(-45, 27, 11, 0, false, turfLevel)
   border(-14.7, 30, 11, 0, true)
-  border(-48.7, -24, 0, 10)
   border(17, -26, 0, 12, false, 0.49)
   border(3, -28.3, 10, 0, false, -0.21)
   // Clipped box beside the main path. Smaller sprays on a near-spherical
@@ -323,7 +417,7 @@ export function createGarden(model) {
       for (let i = 0; i < 28; ++i) {
         const y = i / 14 - 0.97, radius = Math.sqrt(1 - y * y)
         const dx = radius * cos(2.4 * i), dz = radius * sin(2.4 * i)
-        const tint = new THREE.Color(0x8d9f39).multiplyScalar(0.9 + 0.4 * y + 0.16 * (dx - dz))
+        const tint = new THREE.Color(0x8d9f39).multiplyScalar(0.98 + 0.65 * y - 0.26 * (dx + dz))
         cloud(x + dx * 0.29, 0.16 + y * 0.27, z + dz * 0.29, 0.45, 0.43, tint, leaves, 2)
       }
     }
@@ -336,6 +430,72 @@ export function createGarden(model) {
     const color = new THREE.Color(0x637f44).multiplyScalar(between(0.7, 1.4))
     cloud(x, level(x, z) + 0.25 * h, z, h * 1.4, h * 1.33, color, woods, 3)
   }
+  terraces(group, model, random)
+  // Potted bays and evergreen foundation shrubs flanking the entrance.
+  const zinc = batch(new THREE.CylinderGeometry(1, 0.93, 1, 24),
+    new THREE.MeshStandardMaterial({ color: 0x7e8485, metalness: 0.34, roughness: 0.67 }))
+  function pot(x, z, height, radius, centre, color) {
+    pos.position.set(x, centre, z)
+    pos.rotation.set(0, 0, 0)
+    pos.scale.set(radius, height, radius)
+    zinc(new THREE.Color(color))
+  }
+  function evergreen(x, y, z, width, h, color) {
+    // A darker heart and many small tufts along a spiral near the surface.
+    const tone = new THREE.Color(color)
+    cloud(x, y, z, width * 0.88, h * 0.86, tone.clone().multiplyScalar(0.61))
+    for (let i = 0; i < 27; i++) {
+      const t = (i + 0.5) / 13.5 - 1, r = Math.sqrt(1 - t * t)
+      const dx = r * cos(2.4 * i), dz = r * sin(2.4 * i)
+      const colour = tone.clone().multiplyScalar(1.16 + 0.83 * t - 0.38 * (dx + dz))
+      cloud(x + dx * width * 0.32, y + t * h * 0.32, z + dz * width * 0.32,
+        width * 0.44, h * 0.47, colour, leaves, 2)
+    }
+  }
+  for (const x of [-38.04, -32.74]) {
+    const z = 5.79
+    contact(x, -0.135, z, 1.55)
+    pot(x, z, 0.62, 0.39, 0.173, 0xccccca)
+    for (const y of [-0.092, 0.18, 0.458]) pot(x, z, 0.043, 0.411, y, 0xeeeeea)
+    pot(x, z, 0.03, 0.364, 0.479, 0x503525)
+    branch(new THREE.Vector3(x, 0.47, z), new THREE.Vector3(x, 1.47, z), 0.039)
+    evergreen(x, 1.43, z, 1.24, 1.07, 0x506128)
+  }
+  for (const x of [-46.1, -44.1, -42, -28.9, -26.8, -24.7]) {
+    contact(x, -0.11, 4.79, 2.17)
+    evergreen(x, 0.32, 4.79, 1.64, 1.08, 0x455922)
+  }
+  for (const z of [11.77, 16.23]) evergreen(-49.65, 0.79, z, 1.54, 2.38, 0x355121)
+  for (const z of [10.12, 17.88]) {
+    for (const x of [-52, -56, -60, -64, -68, -72]) {
+      contact(x, level(x, z), z, 2.7)
+      evergreen(x, 0.34, z, 1.61, 1.38, x % 8 ? 0x656125 : 0x465923)
+    }
+  }
+  for (const z of [-12.1, -9.5, -6.6, -4.46, 2.61]) {
+    contact(-50.05, -1.57, z, 2.9)
+    evergreen(-50.05, -0.93, z, 1.24, between(1.4, 2.16), 0x536632)
+  }
+  for (const z of [-12, -9, -5.2, -2, 2.35, 3.45]) {
+    evergreen(-48.35, 0.19, z, 1.22, 1.09, 0x495529)
+  }
+  for (const x of [-48, -44.2, -40, -38, -32, -29, -26]) {
+    evergreen(x, -1.18, -15.88, 1.34, between(0.9, 1.6), 0x566732)
+  }
+  // Small tufts around the clipped yew edges soften the hedge silhouette.
+  for (let z = 8.54; z < 28; z += 0.26) {
+    if (z > 11.77 && z < 16.16) continue
+    for (const x of [-50.22, -49.08]) {
+      cloud(x, 1.36, z, 0.37, 0.28, new THREE.Color(0x415722).multiplyScalar(between(0.71, 1.16)))
+    }
+  }
+  for (let x = -78; x < -49.55; x += 0.27) {
+    cloud(x, 1.05, 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
+  }
+  // Frame the view from the west without closing the sightline to the
+  // arched barn doors. The crowns cast broken shadows across the grass.
+  tree(-33, -38, 13)
+  tree(-10, -43, 15)
   batches.forEach(draw => draw())
   return group
 }
