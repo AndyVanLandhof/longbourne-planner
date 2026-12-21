@@ -160,6 +160,13 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 .loading3d{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .stage[data-view="3d"]{cursor:grab}
 .seg.views button{padding:6px 12px}
+.app.show-photo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.show-photo .bar>:not(.views,.tb),.show-photo .main{display:none}
+.show-photo .bar{justify-content:space-between}
+.show-photo .tb span{display:none}
+#photo{display:grid;min-height:0;min-width:0;border:1px solid var(--rule);overflow:hidden;border-radius:10px;background:var(--panel)}
+#photo .opening{place-self:center;display:grid;justify-items:center;gap:14px;text-align:center}
+@media(max-width:520px){.seg.views button{padding:6px 8px}.show-photo .tb{display:none}.show-photo .views{margin:auto}}
 /* finishes */
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .fcard{border:1px solid var(--rule);border-radius:8px;background:var(--sheet);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11.5px}
@@ -246,7 +253,7 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
   <header class="bar">
     <div class="tb"><h1>Pool House Planner</h1><span>Longbourne · ground floor</span></div>
     <button class="ib dbtn" id="designBtn" title="All designs"><b id="dname">Loading…</b><small id="dstat">connecting</small></button>
-    <div class="seg views" role="group" aria-label="View"><button data-view="2d" aria-pressed="true" title="Plan view">Plan</button><button data-view="3d" aria-pressed="false" title="3D view">3D</button></div>
+    <div class="seg views" role="group" aria-label="View"><button data-view="2d" aria-pressed="true" title="Plan view">Plan</button><button data-view="3d" aria-pressed="false" title="3D view">3D</button><button data-view="photo" aria-pressed="false" aria-controls="photo">Photo Realistic View</button></div>
 <div class="seg" role="group" aria-label="Tools" id="toolSeg">
       <button data-tool="select" aria-pressed="true" title="Select and move (V)"><svg class="ic" viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.2L6.5 13z"/></svg><span class="t">Select</span> <kbd>V</kbd></button>
       <button data-tool="wall" aria-pressed="false" title="Draw walls (W)"><svg class="ic" viewBox="0 0 16 16"><path d="M2 12h12M2 9h12M2 12V9M14 12V9"/></svg><span class="t">Wall</span> <kbd>W</kbd></button>
@@ -309,6 +316,9 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 
     <aside class="panel insp" id="insp" aria-label="Details"></aside>
   </div>
+  <section id="photo" hidden aria-label="Photo Realistic View">
+    <div class="opening" role="status"><span>Opening Photo Realistic View…</span><button class="ib" hidden>Reload viewer</button></div>
+  </section>
 </div>
 
 <div class="sheet" id="designs" hidden>
@@ -383,6 +393,10 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 'use strict';
 const $=s=>document.querySelector(s);
 const svg=$('#cv'), world=$('#world'), stage=$('#stage'), insp=$('#insp');
+const photo=$('#photo');
+// Take the private activation fragment out of the address bar before sign-in.
+let activation=location.hash.match(/^#photo=([\w-]{43})$/)?.[1];
+if(activation)history.replaceState(null,'','#photo');
 
 /* ---------- Shell, traced from 5702-PH-A-102 rev T2 at 1:50. mm, origin = grid A / grid 1, y runs south ---------- */
 const GX={A:0,B:1688,C:7738,D:12328,E:15328,F:18022,G:21022,H:25523};
@@ -586,7 +600,8 @@ function renderPalette(){const q=$('#q').value.trim().toLowerCase();let h='';
 
 /* ---------- View ---------- */
 function measureStage(){const r=stage.getBoundingClientRect();W=r.width;H=r.height}
-function fit(){measureStage();const s=Math.min(W/FIT.w,H/FIT.h);view.s=s;view.ox=FIT.x-(W/s-FIT.w)/2;view.oy=FIT.y-(H/s-FIT.h)/2;render()}
+let fitPending=false;
+function fit(){measureStage();fitPending=!W||!H;if(fitPending)return;const s=Math.min(W/FIT.w,H/FIT.h);view.s=s;view.ox=FIT.x-(W/s-FIT.w)/2;view.oy=FIT.y-(H/s-FIT.h)/2;render()}
 function zoomAt(f,sx,sy){const wx=view.ox+sx/view.s,wy=view.oy+sy/view.s;view.s=Math.max(.006,Math.min(1.2,view.s*f));view.ox=wx-sx/view.s;view.oy=wy-sy/view.s;render()}
 function toWorld(e){const r=svg.getBoundingClientRect();return [view.ox+(e.clientX-r.left)/view.s,view.oy+(e.clientY-r.top)/view.s]}
 
@@ -598,6 +613,7 @@ function dimSVG(x1,y1,x2,y2,label,cls,px,dataId){const L=Math.hypot(x2-x1,y2-y1)
    (L*1/px>tw/px*0+20?`<rect x="${n(mx-tw/2)}" y="${n(my-th/2)}" width="${n(tw)}" height="${n(th)}" rx="${n(3*px)}" class="${p}lb"/><text x="${n(mx)}" y="${n(my)}" class="${p}t" font-size="${n(fs)}">${label}</text>`:'')+`</g>`}
 
 function render(){
+  if(!photo.hidden)return;
   measureStage();
   svg.setAttribute('viewBox',`${n(view.ox)} ${n(view.oy)} ${n(W/view.s)} ${n(H/view.s)}`);
   const px=1/view.s;let o='';
@@ -819,6 +835,7 @@ const endPt=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null};svg.addEventLi
 
 /* ---------- Keyboard ---------- */
 document.addEventListener('keydown',e=>{altDown=e.altKey;shiftDown=e.shiftKey;const tg=e.target;if(tg.matches&&tg.matches('input,textarea,select'))return;if(!$('#login').hidden||!$('#citem').hidden||!$('#modal').hidden||!$('#finModal').hidden)return;
+if(!photo.hidden)return;
 if(V3.on){if(key3D(e,true))e.preventDefault();return}const k=e.key,mod=e.metaKey||e.ctrlKey;
   if(k===' '){spaceDown=true;e.preventDefault();return}
   if(mod&&k.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
@@ -1243,11 +1260,30 @@ function setWalk(on){V3.walk=on;$('#walkBtn').setAttribute('aria-pressed',on);ct
   else{const dir=new T3.Vector3(0,0,-1).applyEuler(new T3.Euler(pitch,yaw,0,'YXZ'));ctrl3.target.copy(cam3.position).add(dir.multiplyScalar(3))}
   $('#hint').innerHTML=on?'<b>Walk:</b> drag to look around, W A S D or arrow keys to move, Shift to go faster, Esc to stop walking.':'<b>3D:</b> drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click an item to select it.'}
 function queue3D(){V3.dirty=true}
-async function setView(v){const on=v==='3d';V3.on=on;stage.dataset.view=v;document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+let photoViewer;
+async function showPhoto(){
+  if(!photoViewer){
+    photoViewer=import('./photo/view.js').then(({mount})=>{const viewer=mount(photo,api,activation);activation=null;return viewer});
+  }
+  try{const viewer=await photoViewer;if(!photo.hidden)viewer.open()}
+  catch(err){
+    console.error(err);
+    photo.querySelector('span').textContent='Could not load the viewer. Check your connection and try again.';
+    const retry=photo.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();
+  }
+}
+async function setView(v){const on=v==='3d',isPhoto=v==='photo';V3.on=on;stage.dataset.view=v;document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+  photo.hidden=!isPhoto;$('.app').classList.toggle('show-photo',isPhoto);
+  if(isPhoto||location.hash==='#photo')history.replaceState(null,'',location.pathname+location.search+(isPhoto?'#photo':''));
+  if(!on&&V3.ready&&V3.walk){walkKeys={};setWalk(false)}
+  if(isPhoto){flushSave();$('#designs').hidden=true;return showPhoto()}
+  if(fitPending)fit();
+  if(!cur&&lastPullOk)openDesigns();
+  $('#load3d').hidden=true;
   $('#toolSeg').style.visibility=on?'hidden':'';$('#three').hidden=!on;$('#bar3d').hidden=!on;
   if(on){setTool('select');$('#hint').innerHTML='<b>3D:</b> drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click an item to select it.';$('#load3d').hidden=V3.ready;
     try{await ensure3D();$('#load3d').hidden=true;size3D();V3.dirty=true}catch(err){$('#load3d').textContent=err.message+' Check your connection and try again.'}}
-  else{if(V3.ready&&V3.walk)setWalk(false);setTool(tool);render()}}
+  else{setTool(tool);render()}}
 document.querySelectorAll('.views button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 $('#bar3d').addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b&&V3.ready)camPreset(b.dataset.cam)});
 $('#walkBtn').addEventListener('click',()=>{if(V3.ready)setWalk(!V3.walk)});
@@ -1293,7 +1329,8 @@ async function pull(initial){let data;try{data=await api('/api/data')}catch(e){i
   lastPullOk=Date.now();{const nt=(data.textures||[]).map(t=>t.hasImage?{...t,data:'/api/textures?id='+encodeURIComponent(t.id)}:t).sort((a,b)=>(a.name||'').localeCompare(b.name||''));const ch=JSON.stringify(nt.map(t=>t.id+t.updatedAt))!==JSON.stringify(textures.map(t=>t.id+t.updatedAt));textures=nt;if(ch){Object.keys(mats).filter(k=>k.startsWith('fin:t:')).forEach(k=>delete mats[k]);V3.dirty=true;if(!$('#finModal').hidden)renderFinishes()}}catalog=(data.catalog||[]).sort((a,b)=>(a.name||'').localeCompare(b.name||''));applyCatalog();
   const remote=(data.designs||[]).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const mine=curDoc();designs=remote;
-  if(initial){const want=ls.get('lbph-cur');const pick=designs.find(d=>d.id===want)||designs[0];if(pick)openDesign(pick.id);else{renderDesignBar();openDesigns()}}
+  if(initial){const want=ls.get('lbph-cur');const pick=designs.find(d=>d.id===want)||designs[0];if(pick)openDesign(pick.id);else{renderDesignBar();openDesigns()}
+    if(location.hash==='#photo')setView('photo')}
   else if(cur){const r=designs.find(d=>d.id===cur);
     if(!r){if(mine){designs.unshift(mine)}}
     else if(mine&&(dirty||saving||drag)){designs[designs.indexOf(r)]=mine}

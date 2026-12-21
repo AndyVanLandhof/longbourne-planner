@@ -2,5 +2,12 @@
   "name": "longbourne-planner",
   "private": true,
   "type": "module",
-  "dependencies": { "@vercel/blob": "2.8.1" }
+  "dependencies": {
+    "@vercel/blob": "2.8.1",
+    "esbuild": "0.25.8",
+    "three": "0.174.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
 }

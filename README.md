@@ -8,7 +8,9 @@ Live: https://longbourne-planner.vercel.app (passcode protected)
 
 | Path | What it does |
 | --- | --- |
-| `index.html` | The whole app: the traced shell, item catalogue, drawing, measuring, design management and the 3D view. Plain HTML, CSS and JavaScript, no build step. The 3D view loads three.js r128 from cdnjs the first time the 3D tab is opened. |
+| `index.html` | The plan editor, catalogue, saved designs and editable 3D view. The 3D tab loads three.js r128 from cdnjs on demand. |
+| `photo/` | Photo Realistic View, with spring illustrations and a separate read-only model of the property. The model and its own Three.js bundle load on demand. |
+| `api/photo.js` | Passcode-protected access to the viewing key, stored separately from saved designs. |
 | `api/data.js` | `GET` returns every saved design and every custom item. |
 | `api/designs.js` | `PUT ?id=` saves a design, `DELETE ?id=` removes one. |
 | `api/catalog.js` | Same for custom item types ("My items"). |
@@ -24,6 +26,14 @@ The 3D tab builds a model from the current design: shell walls with the approved
 
 Twelve built-in finishes are drawn procedurally in the browser (oak, walnut, limestone flags, concrete, terrazzo, tiles, plaster, sandstone, brick, cladding, carpet). Uploaded photos are shrunk to 1024 px JPEGs in the browser before saving. A design stores its defaults in `finishes` (`floor`, `wallsIn`, `wallsOut`, `walls`); a zone can override the floor (`floor`) and a drawn wall its finish (`finish`).
 
+## Photo Realistic View
+
+Open `/#photo` and sign in. On first use, select the original BIMx export dated 1 August 2025 or use the private activation link. The browser can derive the key from the file without uploading the file. The planner saves a sealed copy of the key in Blob for other signed-in devices. Keep activation links private. Their fragments contain the key to the encrypted assets. The ordinary `/#photo` link is safe to bookmark.
+
+**Spring views** shows three AI design illustrations. **Explore 3D** uses the 2025 architect's pool scheme with proposed exterior finishes. Drag to orbit, Shift-drag to pan, scroll to zoom and click an element to inspect it. Try Plan with Cut above at 1.50 m. For live furniture and layout changes, use the existing Plan and 3D tabs.
+
+The repository only holds AES-GCM encrypted copies of the illustrations and packed model. For a replacement export, run `node scripts/pack-photo.mjs original.bimx model.glb garden.webp lawn.webp doorway.webp` with files outside the checkout. The GLB must have embedded textures and retain the BIMx element extras and scene coordinates. Keep the original files and keys out of Git. The model requires a current browser with WebGL 2 and gzip DecompressionStream support.
+
 ## Data
 
 Designs and custom items live in the project's Vercel Blob store, not in this repo, so deploying code never touches saved work.
@@ -31,7 +41,7 @@ Designs and custom items live in the project's Vercel Blob store, not in this re
 ## Settings (Vercel environment variables)
 
 - `APP_PASSCODE`: the shared passcode everyone types to open the planner.
-- `ADMIN_KEY`: only used by the legacy `api/app.js` upload route.
+- `ADMIN_KEY`: authenticates the legacy upload route and protects the stored viewing key. If unset, the viewing key is protected with `APP_PASSCODE`. Rotating the wrapping secret requires unlocking the views again.
 - `BLOB_STORE_ID`: set automatically when the Blob store was connected.
 
 ## Shell geometry
@@ -40,4 +50,4 @@ Traced from Stedman Blower drawing 5702-PH-A-102 rev T2 at 1:50. Coordinates are
 
 ## Making changes
 
-Edit `index.html` and push to `main`. The repo is connected to the Vercel project, so every push to `main` deploys to production automatically, and other branches get preview deployments.
+Run `npm ci` then `npm run build`. The build copies the planner and sealed assets to `dist/` and bundles the presentation separately. Vercel serves this directory alongside the functions in `api/`. Pushes to `main` deploy to production automatically, and other branches get preview deployments.

@@ -1,0 +1,71 @@
+<div id="panel">
+  <header>
+    <h2>Longbourne Barn</h2>
+    <div class="switch" role="group" aria-label="Presentation">
+      <button id="still" aria-pressed="true">Spring views</button>
+      <button id="explore" aria-pressed="false">Explore 3D</button>
+    </div>
+    <button id="expand" class="icon" title="Full screen" aria-label="Full screen">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 6V1H6M12 1H17V6M1 12V17H6M12 17H17V12"></path></svg>
+    </button>
+  </header>
+  <section id="gallery" hidden aria-label="Spring illustrations">
+    <div id="frame" tabindex="0" aria-label="Use plus and minus to zoom. Drag to pan.">
+      <img id="scene" draggable="false" alt="">
+      <div class="float zoom">
+        <button class="icon" id="smaller" aria-label="Zoom out">−</button>
+        <button class="icon" id="larger" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button>
+      </div>
+    </div>
+    <footer>
+      <div class="caption" aria-live="polite"><strong id="caption"></strong><small>AI illustration · Proposed finishes and planting</small></div>
+      <nav aria-label="Spring illustrations">
+        <button data-scene="garden" aria-pressed="true">Aerial</button>
+        <button data-scene="lawn" aria-pressed="false">West lawn</button>
+        <button data-scene="doorway" aria-pressed="false">Door detail</button>
+      </nav>
+    </footer>
+  </section>
+  <section id="model" hidden aria-label="Architect’s property model">
+    <div id="model-stage">
+      <canvas id="canvas" tabindex="0" aria-label="Orbit the model. Select a building element for details."></canvas>
+      <nav class="float" aria-label="Camera presets">
+        <button data-camera="aerial" aria-pressed="true">Aerial</button>
+        <button data-camera="garden">Garden</button>
+        <button data-camera="west">West elevation</button>
+        <button data-camera="barn">Barn &amp; loggia</button>
+        <button data-camera="top">Plan ↑ N</button>
+      </nav>
+      <div class="float zoom">
+        <button class="icon" id="minus" aria-label="Zoom out">−</button>
+        <button class="icon" id="plus" aria-label="Zoom in">+</button>
+        <button id="reset">Reset</button>
+      </div>
+      <aside id="info" class="float" hidden aria-live="polite">
+        <div><small id="category"></small><strong id="elementName"></strong><small id="detail"></small></div>
+        <button class="icon" id="dismiss" aria-label="Close details">×</button>
+      </aside>
+    </div>
+    <footer>
+      <div class="caption"><strong>Architect’s model · 1 August 2025</strong><small>Earlier pool scheme with proposed finishes · Read only</small></div>
+      <div class="tools">
+        <label><input id="trees" type="checkbox"> Trees</label>
+        <label><input id="clip" type="checkbox"> Cut above</label>
+        <input id="height" type="range" min="-3.5" max="11" step=".05" value="1.5" aria-label="Cut height in metres">
+        <output for="height" id="level">1.50 m</output>
+      </div>
+      <small class="help">Drag to orbit · Shift-drag to pan<br>Scroll to zoom · Click to inspect</small>
+    </footer>
+  </section>
+  <section id="notice">
+    <div>
+      <h3 id="status" role="status">Opening the spring views…</h3>
+      <p id="advice"></p>
+      <input hidden type="file" id="source" accept=".bimx">
+      <button id="choose" hidden>Choose BIMx file</button>
+      <button id="retry" hidden>Try again</button>
+    </div>
+  </section>
+  <div hidden id="warning" role="status"></div>
+</div>
