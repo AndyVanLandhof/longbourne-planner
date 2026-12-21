@@ -9,6 +9,16 @@ const bends = [
   [17, 83], [59, 92], [96, 115], [167, 124], [219, 144], [318, 137], [485, 158], [552, 189], [607, 246]
 ]
 
+function mesh(positions, colors, uvs, indices, material) {
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return new THREE.Mesh(geometry, material)
+}
+
 export function addLane(group, level, tree, cloud) {
   const centre = new THREE.CatmullRomCurve3(bends.map(([x, z]) => new THREE.Vector3(x, 0, z)))
   centre.arcLengthDivisions = 1600
@@ -31,10 +41,10 @@ export function addLane(group, level, tree, cloud) {
   map.needsUpdate = true
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, map })
   const positions = [], colors = [], uvs = [], indices = []
-  const color = new THREE.Color()
-  function vertex(x, y, z, tint, brightness, u, v) {
+  const color = new THREE.Color(), tar = new THREE.Color(0x737175)
+  function vertex(x, y, z, tint, brightness, u, v, resurface = 0) {
     positions.push(x, y, z)
-    color.setHex(tint).multiplyScalar(brightness).toArray(colors, colors.length)
+    color.setHex(tint).lerp(tar, resurface).multiplyScalar(brightness).toArray(colors, colors.length)
     uvs.push(u, v)
   }
   function connect(first, count) {
@@ -50,7 +60,7 @@ export function addLane(group, level, tree, cloud) {
     [2.57, .12, 0x75853b], [3.37, .24, 0x343c14], [4.25, .12, 0x525f23], [5.4, -.085, 0x728540]
   ]
   const section = [...profile.slice(1).reverse().map(([w, h, c]) => [-w, h, c]), ...profile]
-  const lastHedge = []
+  const lastHedge = [], apron = []
   function closeHedge(row, start) {
     for (let i = row + 1; i < row + 5; i++) {
       if (start) indices.push(row, i + 1, i)
@@ -76,16 +86,20 @@ export function addLane(group, level, tree, cloud) {
     const fade = 1 - THREE.MathUtils.smoothstep(Math.abs(x), 245, 335)
     const width = 1 + .041 * Math.sin(d * .23) + .01 * random()
     // Gaps on the house side serve the field track, entrance and outbuilding.
-    const opening = (x > -109 && x < -97) || (x > -93 && x < -82) || (x > -16 && x < -10)
+    const drive = x > -92 && x < -79.5
+    const resurfaced = 1 - THREE.MathUtils.smoothstep(Math.abs(x + 86), 5, 14)
+    const opening = (x > -109 && x < -97) || drive || (x > -16 && x < -10)
     const start = positions.length / 3
     for (const [offset, height, tint] of section) {
       const w = width * offset
       const X = x + w * dx, Z = z + w * dz
       const gap = opening && offset < -1.85
-      const y = gap ? (offset < -5 ? -.02 : .025) : height
+      const y = drive && gap ? -.035 : gap ? (offset < -5 ? -.02 : .025) : height
       const lift = (1 - fade) * .23 * Math.max(0, 1 - Math.abs(w) / 5)
       const colour = gap ? (offset < -4 ? 0x878348 : 0x9f916e) : tint
-      vertex(X, level(X, Z) + y + lift, Z, colour, .91 + .16 * random(), d / 3, w / 3)
+      vertex(X, level(X, Z) + y + lift, Z, colour, .91 + .16 * random(), d / 3, w / 3,
+        Math.abs(offset) <= 1.85 ? resurfaced : 0)
+      if (offset === -1.85 && x > -90.7 && x < -81.35) apron.push(new THREE.Vector2(X, Z))
     }
     connect(last, section.length)
     last = start
@@ -127,24 +141,89 @@ export function addLane(group, level, tree, cloud) {
     d += Math.abs(x) < 115 ? .76 : Math.abs(x) < 223 ? 1.45 : 3.2
   }
 
-  // Splayed gravel apron joins the existing straight drive at x = -84.
-  // The tarmac crown runs just above it to give a clean angled junction.
-  for (const [x, z, y] of [[-92.8, 9.5, .049], [-84.2, 18.8, .049], [-84, 12.16, .068], [-84, 15.84, .068]]) {
-    vertex(x, level(x, z) + y, z, 0xe5d5b9, 1, x / 2, z / 2)
-  }
-  connect(positions.length / 3 - 4, 2)
+  // Follow the exact edge of the curved carriageway. The right return
+  // sweeps into the drive, then straightens just before the entry phone.
+  const lip = apron.length - 1
+  const flare = new THREE.QuadraticBezierCurve(apron[lip],
+    new THREE.Vector2(-84.6, 15.95), new THREE.Vector2(-82.1, 15.95))
+  apron.push(...flare.getPoints(14).slice(1), new THREE.Vector2(-78.5, 15.95), new THREE.Vector2(-78.5, 10.86))
+  const base = positions.length / 3
+  apron.forEach(({ x, y: z }, i) => {
+    vertex(x, level(x, z) + (i <= lip ? .058 : .068), z, 0x737175, .91 + .16 * random(), x / 1.5, z / 1.5)
+  })
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(apron, [])) indices.push(base + a, base + c, base + b)
 
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  const lane = new THREE.Mesh(geometry, material)
+  // Exposed edge of the tarmac along the grass.
+  for (let i = lip; i < apron.length; i++) {
+    const j = positions.length / 3
+    for (const k of [i, (i + 1) % apron.length]) {
+      const { x, y: z } = apron[k]
+      vertex(x, positions[(base + k) * 3 + 1], z, 0x5a595b, 1, x, z)
+      vertex(x, level(x, z) - .01, z, 0x353332, 1, x, z)
+    }
+    indices.push(j, j + 1, j + 2, j + 1, j + 3, j + 2)
+  }
+  const lane = mesh(positions, colors, uvs, indices, material)
   lane.name = 'Hedged lane and drive entrance'
   lane.receiveShadow = true
   group.add(lane)
+  verge(group, level, random, map)
 
   for (const [x, z, h] of [[-117,-4,10],[-92,16,8],[-70,33,10],[-49,40,9],
     [-37,62,12],[-12,78,9],[22,88,9],[62,88,12],[102,123,8]]) tree(x, z, h)
+}
+
+// Rough oak markers with weathered caps, and the dark pole on the outside
+// of the bend. Batch the small fittings with the woven screen.
+function verge(group, level, random, map) {
+  const positions = [], colors = [], uvs = [], indices = []
+  function post(x, z, from, to, bottom, top, sides, tint) {
+    const part = new THREE.CylinderGeometry(top, bottom, to - from, sides, 1, false, Math.PI / sides)
+    const p = part.attributes.position, uv = part.attributes.uv, start = positions.length / 3
+    const c = new THREE.Color(tint), y = level(x, z) + (from + to) / 2
+    for (let i = 0; i < p.count; i++) {
+      positions.push(x + p.getX(i), y + p.getY(i), z + p.getZ(i))
+      c.toArray(colors, colors.length)
+      uvs.push(uv.getX(i) * 2, uv.getY(i) * .1)
+    }
+    for (const i of part.index.array) indices.push(start + i)
+    part.dispose()
+  }
+  for (const [x, z] of [[-79.4, 10.23], [-80.9, 10.18], [-82.4, 10.12], [-83.9, 10.06], [-85.4, 10],
+    [-79.8, 17.28], [-81.2, 17.87]]) {
+    const h = .77 + random() * .07
+    post(x, z, -.05, h, .145, .14, 4, 0x695344)
+    post(x, z, h - .04, h, .142, .142, 4, 0x3b3129)
+    post(x, z, h, h + .04, .14, .065, 4, 0x867261)
+  }
+  post(-80.84, 18.49, -.05, 4.9, .074, .058, 10, 0x262625)
+  post(-80.84, 18.49, 4.43, 4.51, .061, .061, 10, 0x929491)
+  post(-80.84, 18.49, .98, 1.21, .096, .096, 6, 0x18181a)
+
+  // Hazel rods pass alternately in front of and behind the uprights.
+  const bays = 36
+  let previous
+  for (let i = 0; i <= bays; i++) {
+    const x = -89.32 + 10.82 * i / bays, z = 7.46 - 1.06 * i / bays
+    post(x, z, -.05, 2.08 + .06 * random(), .027, .023, 6, 0x563d2f)
+    const start = positions.length / 3, ground = level(x, z)
+    for (let j = 0; j <= 100; j++) {
+      const y = ground + j * .0206 + .011 * Math.sin(.6 * i + j * .11)
+      const w = j % 2 ? .043 * ((i + (j - 1) / 2) % 2 ? 1 : -1) : 0
+      positions.push(x, y, z + w)
+      const c = new THREE.Color(j % 2 ? 0x926f56 : 0x412c1f)
+      c.multiplyScalar(.76 + .38 * random()).toArray(colors, colors.length)
+      uvs.push(x, j / 10)
+      if (i && j) {
+        const a = previous + j - 1, b = start + j - 1
+        indices.push(a, b, a + 1, a + 1, b, b + 1)
+      }
+    }
+    previous = start
+  }
+  const material = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide })
+  const screen = mesh(positions, colors, uvs, indices, material)
+  screen.name = 'Hazel screen and timber markers'
+  screen.castShadow = screen.receiveShadow = true
+  group.add(screen)
 }

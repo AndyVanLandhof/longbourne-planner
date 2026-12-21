@@ -44,3 +44,23 @@ test('the ground rises gently to the north and north-east before the wooded ridg
   }
   near(level(...fromBearing(crest(0), 0)), 91.44)
 })
+
+test('walking surfaces follow the court, loggia, terrace steps and lower lawn', () => {
+  near(walkingLevel(-78.5, 14), -.15)
+  near(walkingLevel(-35, 14), -.15)
+  near(walkingLevel(-14.6, -4.96), -.02)
+  near(walkingLevel(.9, -9.88), 0)
+  near(walkingLevel(-3.5, -21), -.15)
+  near(walkingLevel(22, -15), .49)
+  near(walkingLevel(-35.4, -14.8), -.15)
+  near(walkingLevel(-35.4, -17.4), -1.578)
+  for (const [x, top] of [[-35.4, -15.1], [-50, -1.25]]) {
+    let previous = walkingLevel(x, top)
+    for (let i = 1; i <= 25; i++) {
+      const y = walkingLevel(x, top - i * .1)
+      assert.ok(y <= previous && previous - y < .1)
+      previous = y
+    }
+    near(previous, -1.578)
+  }
+})

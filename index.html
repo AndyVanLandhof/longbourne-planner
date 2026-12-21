@@ -159,6 +159,7 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 .bar3d .lab{font-size:11px;color:var(--muted);background:color-mix(in srgb,var(--panel) 90%,transparent);padding:3px 6px;border-radius:6px}
 .loading3d{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .stage[data-view="3d"]{cursor:grab}
+.stage.walking .hud{z-index:1}
 .seg.views button{padding:6px 12px}
 .app.show-photo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .show-photo .bar>:not(.views,.tb),.show-photo .main{display:none}
@@ -307,7 +308,7 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 <button class="ib" data-cam="top" title="Straight down">Top</button>
 <button class="ib" data-cam="north" title="Stand in the hall looking at the north end">Look north</button>
 <button class="ib" data-cam="south" title="Stand at the north end looking south">Look south</button>
-<button class="ib" id="walkBtn" aria-pressed="false" title="Walk at eye height: drag to look, W A S D or arrows to move">Walk</button>
+<button class="ib" id="walkBtn" aria-pressed="false" title="Walk at 1.65 m eye height. Look with two fingers on the trackpad, drag or use keypad 4/6/8/2. Walk with arrows or WASD.">Walk</button>
 <label class="lab" for="roof3d">Roof</label><select id="roof3d"><option value="off">Off</option><option value="glass">See-through</option><option value="solid">Solid</option></select>
 </div>
 <div class="loading3d" id="load3d" hidden>Loading 3D…</div>
@@ -987,7 +988,8 @@ const OPEN3=[{x:22359,y:8474,w:1601,h:576,sill:0,top:2150,door:1,crit:1},{x:-576
  {x:12054,y:1803,w:576,h:1091,sill:200,top:2050},{x:20798,y:4204,w:576,h:2038,sill:230,top:2040},{x:25298,y:10171,w:576,h:1819,sill:180,top:2000},{x:25298,y:15555,w:576,h:800,sill:970,top:1600}];
 const ROOF={eave:2450,mid:4200,ridge:7230,shoulder:1600,hipIn:3100};
 const V3={on:false,ready:false,loading:null,roof:'off',walk:false,dirty:true};
-let T3,R3,scene3,cam3,ctrl3,root3,sun3,ground3,walkKeys={},yaw=0,pitch=0,lastT=0,pick=null,mats={};
+const EYE3=1.65,walkKeys=new Set();
+let T3,R3,scene3,cam3,ctrl3,root3,sun3,ground3,yaw=0,pitch=0,lastT=0,tapUntil=0,walkFast=false,pick=null,mats={};
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the 3D engine.'));document.head.appendChild(s)})}
 async function ensure3D(){if(V3.ready)return;if(!V3.loading)V3.loading=(async()=>{if(!window.THREE)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');if(!THREE.OrbitControls)await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js');init3D();V3.ready=true})();return V3.loading}
 const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888888';
@@ -1009,17 +1011,43 @@ function init3D(){T3=THREE;const host=$('#three');R3=new T3.WebGLRenderer({antia
   new ResizeObserver(()=>size3D()).observe(host);size3D();camPreset('overview');
   // picking: a click without a drag selects
   let down=null;R3.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];if(V3.walk){R3.domElement.setPointerCapture(e.pointerId)}});
-  R3.domElement.addEventListener('pointermove',e=>{if(V3.walk&&down){yaw-=e.movementX*.0045;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0045))}});
+  R3.domElement.addEventListener('pointermove',e=>{if(V3.walk&&down)look3D(e.movementX*.0045,e.movementY*.0045)});
   R3.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5)pick3D(e);down=null});
+  R3.domElement.addEventListener('pointercancel',()=>{down=null});
+  R3.domElement.addEventListener('wheel',e=>{if(!V3.walk)return;e.preventDefault();
+    const scale=.0025*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
+    look3D(e.deltaX*scale,e.deltaY*scale)},{passive:false});
+  const stopWalkInput=()=>{walkKeys.clear();down=null};
+  window.addEventListener('blur',stopWalkInput);
+  document.addEventListener('visibilitychange',stopWalkInput);
+  document.addEventListener('focusin',e=>{if(V3.walk&&(e.target.matches('input,textarea,select')||e.target.isContentEditable))stopWalkInput()});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(V3.ready){themeMats();V3.dirty=true}});
   requestAnimationFrame(loop3D)}
 function size3D(){if(!R3)return;const r=$('#three').getBoundingClientRect();if(!r.width)return;R3.setSize(r.width,r.height,false);cam3.aspect=r.width/r.height;cam3.updateProjectionMatrix()}
-function loop3D(t){requestAnimationFrame(loop3D);if(!V3.on)return;const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
+function loop3D(t){requestAnimationFrame(loop3D);if(!V3.on)return;
   if(V3.dirty){V3.dirty=false;build3D()}
-  if(V3.walk){const sp=(walkKeys.Shift?3:1.4)*dt,f=(walkKeys.w||walkKeys.ArrowUp?1:0)-(walkKeys.s||walkKeys.ArrowDown?1:0),sd=(walkKeys.d||walkKeys.ArrowRight?1:0)-(walkKeys.a||walkKeys.ArrowLeft?1:0);
-    cam3.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*sd)*sp;cam3.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*sd)*sp;cam3.position.y=1.6;cam3.rotation.set(pitch,yaw,0,'YXZ')}
+  if(V3.walk){if(walkKeys.size)stepWalk(t);cam3.position.y=EYE3;cam3.rotation.set(pitch,yaw,0,'YXZ')}
   else ctrl3.update();R3.render(scene3,cam3)}
-function key3D(e,down){const k=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Shift'].includes(k)){walkKeys[k]=down;return V3.walk}
+function look3D(dx,dy){yaw-=dx;pitch=Math.max(-1.55,Math.min(1.55,pitch-dy))}
+function stepWalk(t){
+  const dt=Math.max(0,Math.min(.1,(t-lastT)/1000)),held=k=>walkKeys.has(k);lastT=Math.max(t,lastT);
+  look3D((held('Numpad6')-held('Numpad4'))*1.6*dt,(held('Numpad2')-held('Numpad8'))*1.2*dt);
+  const f=(held('KeyW')||held('ArrowUp'))-(held('KeyS')||held('ArrowDown'));
+  const sd=(held('KeyD')||held('ArrowRight'))-(held('KeyA')||held('ArrowLeft'));
+  const sp=1.55*(walkFast?3:1)*dt/Math.max(1,Math.hypot(f,sd));
+  cam3.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*sd)*sp;cam3.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*sd)*sp}
+function key3D(e,down){const k=e.key;
+  if(V3.walk){
+    if(down&&(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.isContentEditable))return false;
+    walkFast=e.shiftKey;
+    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Numpad4','Numpad6','Numpad8','Numpad2'].includes(e.code)){
+      if(e.repeat||walkKeys.has(e.code)===down)return true;
+      // Integrate at key transitions too, so a quick tap between frames still moves.
+      const now=performance.now();
+      if(walkKeys.size)stepWalk(down?now:Math.max(now,tapUntil));
+      if(down){tapUntil=walkKeys.size?0:now+75;lastT=now;walkKeys.add(e.code)}
+      else walkKeys.delete(e.code);
+      return true}}
   if(down&&k==='Escape'&&V3.walk){setWalk(false);return true}if(down&&(k==='Delete'||k==='Backspace')&&sel){delSel();return true}return false}
 // world helpers: plan mm -> metres; plan y -> world z
 const mm=v=>v/1000;
@@ -1254,11 +1282,11 @@ function camPreset(p){setWalk(false);const t=ctrl3.target;
   else if(p==='north'){walkTo(16714,12500,Math.PI*0);return}
   else if(p==='south'){walkTo(16714,1500,Math.PI);return}
   ctrl3.update()}
-function walkTo(x,y,ang){const p=new T3.Vector3(mm(x),1.6,mm(y)).add(root3.position);cam3.position.copy(p);yaw=ang;pitch=-.05;setWalk(true)}
-function setWalk(on){V3.walk=on;$('#walkBtn').setAttribute('aria-pressed',on);ctrl3.enabled=!on;
-  if(on){if(cam3.position.y>3){const tg=ctrl3.target;cam3.position.set(tg.x,1.6,tg.z+4);yaw=0;pitch=0}cam3.position.y=1.6}
+function walkTo(x,y,ang){const p=new T3.Vector3(mm(x),EYE3,mm(y)).add(root3.position);cam3.position.copy(p);yaw=ang;pitch=-.05;setWalk(true)}
+function setWalk(on){walkKeys.clear();V3.walk=on;stage.classList.toggle('walking',on);$('#walkBtn').setAttribute('aria-pressed',on);ctrl3.enabled=!on;
+  if(on){if(cam3.position.y>3){const tg=ctrl3.target;cam3.position.set(tg.x,EYE3,tg.z+4);yaw=0;pitch=0}cam3.position.y=EYE3}
   else{const dir=new T3.Vector3(0,0,-1).applyEuler(new T3.Euler(pitch,yaw,0,'YXZ'));ctrl3.target.copy(cam3.position).add(dir.multiplyScalar(3))}
-  $('#hint').innerHTML=on?'<b>Walk:</b> drag to look around, W A S D or arrow keys to move, Shift to go faster, Esc to stop walking.':'<b>3D:</b> drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click an item to select it.'}
+  $('#hint').innerHTML=on?'<b>Walk</b> with arrows or WASD. Hold Shift for speed. <b>Look</b> with two fingers on the trackpad, drag or use keypad 4/6/8/2. Esc to orbit.':'<b>3D:</b> drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click an item to select it.'}
 function queue3D(){V3.dirty=true}
 let photoViewer;
 async function showPhoto(){
@@ -1275,7 +1303,7 @@ async function showPhoto(){
 async function setView(v){const on=v==='3d',isPhoto=v==='photo';V3.on=on;stage.dataset.view=v;document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
   photo.hidden=!isPhoto;$('.app').classList.toggle('show-photo',isPhoto);
   if(isPhoto||location.hash==='#photo')history.replaceState(null,'',location.pathname+location.search+(isPhoto?'#photo':''));
-  if(!on&&V3.ready&&V3.walk){walkKeys={};setWalk(false)}
+  if(!on&&V3.ready&&V3.walk)setWalk(false);
   if(isPhoto){flushSave();$('#designs').hidden=true;return showPhoto()}
   if(fitPending)fit();
   if(!cur&&lastPullOk)openDesigns();

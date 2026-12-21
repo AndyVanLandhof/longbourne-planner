@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 // The converted BIMx scene is in metres. +X is plan north and +Y is up.
 // Horizontal field of view keeps the same building frontage on different screens.
+const eyeHeight = 1.65
 const views = {
   aerial: { eye: [-53, 60, -109.5], target: [-19, 2.7, -1.5], fov: 31 },
   // The overhead view is rotated to the supplied map, independent of the
@@ -12,10 +13,15 @@ const views = {
   country: { eye: [-137, 79, -133], target: [19, 0, -3], fov: 69 },
   hanger: { eye: [-50, 16, -43], target: [95, 5, 16], fov: 77 },
   slope: { eye: [-107, 12, -65], target: [-5, -9, -50], fov: 84 },
+  gates: { eye: [-88.5, 1.52, 14], target: [-78.5, 1.46, 13.38], fov: 85 },
+  front: { eye: [-77.95, 1.6, 14.89], target: [-64.5, 1.25, 27.65], fov: 82 },
+  fence: { eye: [-38, .10, -42.7], target: [-22, -.47, -44.5], fov: 70 },
   lane: { eye: [-111, 6.7, -4.2], target: [-75, 1.4, 23], fov: 72 },
   lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
   garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
-  east:   { eye: [-35.39, 1.85, 28.5], target: [-35.39, 4.38, 4], fov: 64 },
+  east:   { eye: [-35.39, 1.85, 19.2], target: [-35.39, 4.38, 4], fov: 89 },
+  parking: { eye: [-34.92, 2.56, 30.95], target: [-32.64, 1.51, 23], fov: 92 },
+  poodle: { eye: [-35.78, .62, -16.2], target: [-35.85, .27, -14.23], fov: 59 },
   drive:  { eye: [-67, 1.8, 14], target: [-34, 3.78, 1.15], fov: 78 },
   south:  { eye: [-71, .68, -3.68], target: [-47, 3.83, -3.68], fov: 56 },
   terrace: { eye: [-53.5, 1.95, -6.55], target: [-47.1, 1.63, -3.3], fov: 67 },
@@ -23,28 +29,28 @@ const views = {
   cottage: { eye: [-40, 1.7, 11.65], target: [-22.5, 2.95, 11.65], fov: 63 },
   side:   { eye: [25, 8, 17], target: [-16, 1, -4], fov: 75 },
   barn:   { eye: [-10, 3, -31], target: [-5.1, 2.5, -7.5], fov: 64 },
-  approach: { eye: [-3.5, 1.6, -21], target: [0.8, 2.1, -10], walk: true },
-  doors:  { eye: [0.1, 1.6, -14.35], target: [0.9, 1.5, -10.6], walk: true },
-  loggia: { eye: [-14.6, 1.6, -4.96], target: [-4, 1.2, -3.55], walk: true },
-  inside: { eye: [0.9, 1.6, -9.88], target: [0.9, 1.3, 4], walk: true },
-  out:    { eye: [0.58, 1.6, 6.44], target: [0.58, 1.52, -10.6], walk: true },
+  approach: { eye: [-3.5, eyeHeight, -21], target: [0.8, 2.1, -10], walk: true },
+  doors:  { eye: [0.1, eyeHeight, -14.35], target: [0.9, 1.5, -10.6], walk: true },
+  loggia: { eye: [-14.6, eyeHeight, -4.96], target: [-4, 1.2, -3.55], walk: true },
+  inside: { eye: [0.9, eyeHeight, -9.88], target: [0.9, 1.3, 4], walk: true },
+  out:    { eye: [0.58, eyeHeight, 6.44], target: [0.58, 1.52, -10.6], walk: true },
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['setting', 'country', 'hanger', 'slope', 'lane'])
+export const landscapeViews = new Set(['setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
-  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyQ: 'down', KeyE: 'up'
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'
 }
+const lookKeys = { Numpad4: 'lookLeft', Numpad6: 'lookRight', Numpad8: 'lookUp', Numpad2: 'lookDown' }
+const flyKeys = { KeyQ: 'down', KeyE: 'up' }
 const help = {
   orbit: 'Drag to orbit · Shift-drag to pan · Scroll to zoom\nClick to inspect · Double-click to focus',
-  walk: 'Drag to look · WASD, arrows or scroll to walk\nDouble-click to move here · Esc to orbit',
+  walk: 'Arrow keys or WASD to walk · Shift for speed · Esc to orbit\nLook with two fingers on the trackpad, drag or use numpad 4/6/8/2',
   fly: 'Drag to look · WASD to fly · E up · Q down\nShift for speed · Esc to orbit'
 }
 const clamp = MathUtils.clamp
 const up = new Vector3(0, 1, 0)
-const eyeHeight = 1.6
 
 function verticalFov(horizontal, aspect, orbit) {
   const half = MathUtils.degToRad(horizontal / 2)
@@ -55,7 +61,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
   const $ = id => root.querySelector('#' + id)
   const stage = $('model-stage'), canvas = $('canvas'), menu = $('viewpoint')
   const held = new Map(), direction = new Vector3(), right = new Vector3()
-  let orbit, camera, mode, span, horizontal, lastFrame, pointer, glide, fast = false
+  let orbit, camera, mode, span, horizontal, lastFrame, tapUntil, pointer, glide, fast = false
   const landscape = $('planting')
   const eyeLevel = pos => eyeHeight + (landscape.checked && !landscape.disabled ? walkingLevel(pos.x, pos.z) : 0)
   const focus = () => canvas.focus({ preventScroll: true })
@@ -119,9 +125,13 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     for (const b of root.querySelectorAll('.zoom [data-move]')) b.hidden = mode !== 'fly'
     root.querySelector('.pad').hidden = mode === 'orbit'
     $('plus').hidden = $('minus').hidden = mode !== 'orbit'
-    $('help').textContent = help[mode]
+    $('help').textContent = mode === 'walk' && matchMedia('(pointer: coarse)').matches
+      ? 'Hold the Walk arrows to move · Swipe or use Look to turn'
+      : help[mode]
     clear()
     onPlace(mode, preset)
+    // Placing a viewpoint can also restore the landscape after a cut or plan.
+    if (mode === 'walk') camera.position.y = eyeLevel(camera.position)
     resize()
   }
 
@@ -170,6 +180,23 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     schedule()
   }
 
+  function look(dx, dy) {
+    camera.rotation.y -= dx
+    camera.rotation.x = clamp(camera.rotation.x - dy, -1.55, 1.55)
+    menu.value = ''
+    glide = null
+    schedule()
+  }
+
+  function drive(active, dt) {
+    const yaw = active.has('lookRight') - active.has('lookLeft')
+    const pitch = active.has('lookDown') - active.has('lookUp')
+    if (yaw || pitch) look(yaw * dt * 1.6, pitch * dt * 1.2)
+    const speed = mode === 'walk' ? 1.55 : clamp(camera.position.y * 0.5, 4, 32)
+    move(active.has('right') - active.has('left'), active.has('forward') - active.has('back'),
+      active.has('up') - active.has('down'), dt * speed * (fast ? 3 : 1))
+  }
+
   function step(time) {
     if (glide) {
       const t = clamp((time - glide.start) / 460, 0, 1)
@@ -180,28 +207,27 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     if (mode === 'walk') camera.position.y = eyeLevel(camera.position)
     if (!held.size) return
     const dt = clamp((time - lastFrame) / 1000, 0, .1)
-    lastFrame = time
-    const active = new Set(held.values())
-    const speed = mode === 'walk' ? 2.6 : clamp(camera.position.y * 0.5, 4, 32)
-    move(active.has('right') - active.has('left'), active.has('forward') - active.has('back'),
-      active.has('up') - active.has('down'), dt * speed * (fast ? 3 : 1))
+    lastFrame = Math.max(time, lastFrame)
+    drive(new Set(held.values()), dt)
   }
 
   function press(code, action) {
     if (held.has(code)) return
-    if (!held.size) lastFrame = performance.now()
+    const now = performance.now()
+    if (held.size) step(now)
+    // Give a single quick tap a small step without adding a jump to held keys.
+    tapUntil = held.size ? 0 : now + 75
+    lastFrame = now
+    glide = null
     held.set(code, action)
-    // Give short taps a response even if released before the next animation frame.
-    nudge(action)
+    schedule()
   }
 
-  function nudge(action) {
-    move((action === 'right') - (action === 'left'), (action === 'forward') - (action === 'back'),
-      (action === 'up') - (action === 'down'), .12)
-  }
-
-  function release(code) {
-    if (held.delete(code) && held.size) schedule()
+  function release(code, cancelled = false) {
+    if (!held.has(code)) return
+    if (!cancelled) step(Math.max(performance.now(), tapUntil))
+    held.delete(code)
+    if (held.size) schedule()
   }
 
   function zoom(factor) {
@@ -249,10 +275,12 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
       e.preventDefault()
       focus()
       b.setPointerCapture(e.pointerId)
-      press(b, action)
+      press(e.pointerId, action)
     })
-    on(b, 'lostpointercapture', () => release(b))
-    on(b, 'click', e => { if (!e.detail) nudge(action) })
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      on(b, type, e => release(e.pointerId, type !== 'pointerup'))
+    }
+    on(b, 'click', e => { if (!e.detail) drive(new Set([action]), .075) })
   }
   on(canvas, 'pointerdown', e => {
     focus()
@@ -271,24 +299,27 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     pointer.y = e.clientY
     if (orbit) return
     const sensitivity = 2.6 / Math.max(500, stage.clientWidth)
-    camera.rotation.y -= dx * sensitivity
-    camera.rotation.x = clamp(camera.rotation.x - dy * sensitivity, -1.55, 1.55)
-    menu.value = ''
-    schedule()
+    look(dx * sensitivity, dy * sensitivity)
   })
   on(canvas, 'pointerup', e => {
     if (pointer?.id !== e.pointerId) return
     if (!pointer.moved) inspect(e)
     pointer = null
   })
-  on(canvas, 'pointercancel', e => { if (pointer?.id === e.pointerId) pointer = null })
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    on(canvas, type, e => { if (pointer?.id === e.pointerId) pointer = null })
+  }
   on(canvas, 'dblclick', goTo)
   on(canvas, 'wheel', e => {
     if (orbit) return
     e.preventDefault()
-    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1)
-    const multiplier = mode === 'walk' ? .009 : clamp(camera.position.y * .002, .015, .09)
-    move(0, 1, 0, clamp(-delta * multiplier, -10, 10))
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
+    if (mode === 'walk') {
+      const sensitivity = .0025 * unit
+      look(e.deltaX * sensitivity, e.deltaY * sensitivity)
+    } else {
+      move(0, 1, 0, clamp(-e.deltaY * unit * clamp(camera.position.y * .002, .015, .09), -10, 10))
+    }
   }, { passive: false })
 
   on(root, 'keydown', e => {
@@ -303,10 +334,10 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     if (e.key === '-') zoom(1 / 1.3)
     if (orbit) return
     fast = e.shiftKey
-    const action = keys[e.code]
-    if (!action || (mode === 'walk' && ['up', 'down'].includes(action))) return
+    const action = keys[e.code] || (mode === 'walk' ? lookKeys : flyKeys)[e.code]
+    if (!action) return
     e.preventDefault()
-    press(e.code, action)
+    if (!e.repeat) press(e.code, action)
   })
   on(window, 'keyup', e => { fast = e.shiftKey; release(e.code) })
   on(window, 'blur', stop)

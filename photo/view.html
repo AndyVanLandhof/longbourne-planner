@@ -51,9 +51,13 @@
             <option value="bay">West bay windows</option>
             <option value="garden">Garden</option>
             <option value="east">East entrance</option>
+            <option value="parking">East car park</option>
+            <option value="gates">Entrance gates</option>
+            <option value="front">Front lawn</option>
             <option value="drive">From the drive</option>
             <option value="south">South terrace</option>
             <option value="terrace">French doors</option>
+            <option value="poodle">Poodle on terrace</option>
             <option value="cottage">Cottage &amp; garages</option>
             <option value="side">Courtyard</option>
             <option value="barn">Barn &amp; loggia</option>
@@ -63,6 +67,7 @@
             <option value="country">Wider setting</option>
             <option value="hanger">Ashford Hanger</option>
             <option value="slope">West fields</option>
+            <option value="fence">Deer fence</option>
             <option value="lane">Hedged lane</option>
           </optgroup>
           <optgroup label="On foot">
@@ -78,11 +83,21 @@
           </optgroup>
         </select>
       </div>
-      <div class="float pad" role="group" aria-label="Move" hidden>
-        <button data-move="left" aria-label="Move left">←</button>
-        <button data-move="forward" aria-label="Move forward">↑</button>
-        <button data-move="back" aria-label="Move back">↓</button>
-        <button data-move="right" aria-label="Move right">→</button>
+      <div class="float pad" hidden>
+        <div role="group" aria-label="Move">
+          <small aria-hidden="true">Walk</small>
+          <button data-move="left" aria-label="Move left">←</button>
+          <button data-move="forward" aria-label="Move forward">↑</button>
+          <button data-move="back" aria-label="Move back">↓</button>
+          <button data-move="right" aria-label="Move right">→</button>
+        </div>
+        <div class="gaze" role="group" aria-label="Look around">
+          <small aria-hidden="true">Look</small>
+          <button data-move="lookLeft" aria-label="Look left" title="Look left (numpad 4)">←</button>
+          <button data-move="lookUp" aria-label="Look up" title="Look up (numpad 8)">↑</button>
+          <button data-move="lookDown" aria-label="Look down" title="Look down (numpad 2)">↓</button>
+          <button data-move="lookRight" aria-label="Look right" title="Look right (numpad 6)">→</button>
+        </div>
       </div>
       <div class="float zoom">
         <button class="icon" id="minus" aria-label="Zoom out">−</button>
@@ -100,7 +115,7 @@
       <div class="caption"><strong>Architect’s pool scheme · 1 August 2025</strong><small>House details and landscape estimated · Read only</small></div>
       <div class="tools">
         <label title="Show the house and cottage details, curtains and blinds estimated from photographs"><input id="details" type="checkbox" checked> House details</label>
-        <label title="Show the garden and surrounding countryside"><input id="planting" type="checkbox" checked> Landscape</label>
+        <label title="Show the garden, cars, poodle, gates, hedges, deer fence and countryside"><input id="planting" type="checkbox" checked> Landscape</label>
         <label><input id="trees" type="checkbox"> BIMx trees</label>
         <label><input id="clip" type="checkbox"> Cut above</label>
         <input id="height" type="range" min="-3.5" max="11" step=".05" value="1.5" aria-label="Cut height in metres">

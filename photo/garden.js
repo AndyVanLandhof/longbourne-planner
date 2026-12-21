@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { level } from './terrain.js'
+import { addForecourt } from './forecourt.js'
+import { addBoundary } from './boundary.js'
 import { addLane } from './lane.js'
 import { countryside, fieldMaterial, fieldColour } from './countryside.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -194,8 +196,9 @@ function terraces(group, model, random) {
   block(gravel, -35.9, 12.03, 26.8, 15.82, -0.38, -0.15)
   block(stone, -35.9, 5.06, 26.8, 2.02, -0.17, -0.136)
   block(gravel, -25.31, 23.03, 48, 6.20, -0.39, -0.15)
-  block(gravel, -66.65, 14, 34.7, 3.68, -0.38, -0.15)
-  for (const z of [12.03, 15.97]) block(stone, -66.65, z, 34.7, 0.26, -0.38, -0.13)
+  block(gravel, -63.9, 14, 29.2, 3.68, -0.38, -0.15)
+  block(gravel, -77.9, 11.49, 1.2, 1.35, -0.38, -0.15)
+  for (const z of [12.03, 15.97]) block(stone, -63.9, z, 29.2, 0.26, -0.38, -0.13)
   for (const z of [10, 18]) block(hedge, -49.65, z, 1.2, 3.7, -0.49, 1.42)
   block(hedge, -49.65, 24, 1.2, 9, -0.47, 1.42)
   block(hedge, -64.4, 6.1, 29.3, 1.16, -1.72, 1.15)
@@ -243,6 +246,7 @@ function terraces(group, model, random) {
     group.add(mesh)
     for (const part of parts) part.dispose()
   }
+  return hedgeMap
 }
 
 export function createGarden(model) {
@@ -298,10 +302,10 @@ export function createGarden(model) {
   }), false)
   const white = new THREE.Color(0xffffff)
   const up = new THREE.Vector3(0, 1, 0)
-  function contact(x, y, z, size) {
+  function contact(x, y, z, size, depth = size) {
     pos.position.set(x, y + 0.012, z)
     pos.rotation.set(-PI / 2, 0, 0)
-    pos.scale.set(size, size, 1)
+    pos.scale.set(size, depth, 1)
     shadow(white)
   }
   function cloud(x, y, z, width, height, tint, draw = leaves, count = 4) {
@@ -401,7 +405,7 @@ export function createGarden(model) {
       }
     }
   }
-  terraces(group, model, random)
+  const hedgeMap = terraces(group, model, random)
   // Potted bays and evergreen foundation shrubs flanking the entrance.
   const zinc = batch(new THREE.CylinderGeometry(1, 0.93, 1, 24),
     new THREE.MeshStandardMaterial({ color: 0x7e8485, metalness: 0.34, roughness: 0.67 }))
@@ -437,11 +441,9 @@ export function createGarden(model) {
     evergreen(x, 0.32, 4.79, 1.64, 1.08, 0x455922)
   }
   for (const z of [11.77, 16.23]) evergreen(-49.65, 0.79, z, 1.54, 2.38, 0x355121)
-  for (const z of [10.12, 17.88]) {
-    for (const x of [-52, -56, -60, -64, -68, -72]) {
-      contact(x, level(x, z), z, 2.7)
-      evergreen(x, 0.34, z, 1.61, 1.38, x % 8 ? 0x656125 : 0x465923)
-    }
+  for (const x of [-52, -56, -60, -64, -68, -72]) {
+    contact(x, level(x, 10.12), 10.12, 2.7)
+    evergreen(x, 0.34, 10.12, 1.61, 1.38, x % 8 ? 0x656125 : 0x465923)
   }
   for (const z of [-12.1, -9.5, -6.6, -4.46, 2.61]) {
     contact(-50.05, -1.57, z, 2.9)
@@ -468,6 +470,8 @@ export function createGarden(model) {
   group.userData.land = land
   group.add(land)
   addLane(group, level, tree, cloud)
+  addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen })
+  addForecourt(group, contact)
   batches.forEach(draw => draw())
   return group
 }

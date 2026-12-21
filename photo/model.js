@@ -43,7 +43,7 @@ export async function createModel(root, bytes) {
   const $ = id => root.querySelector('#' + id)
   const canvas = $('canvas'), stage = $('model-stage'), clip = $('clip'), height = $('height')
   const trees = $('trees'), info = $('info'), planting = $('planting'), details = $('details')
-  const facades = []
+  const facades = [], landmarks = []
   const scene = new THREE.Scene(), ray = new THREE.Raycaster()
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5)
   const dome = springSky()
@@ -98,21 +98,31 @@ export async function createModel(root, bytes) {
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) * 2 / r.width - 1, 1 - (e.clientY - r.top) * 2 / r.height), nav.camera)
     // Double-clicking fields can change the orbit focus without treating
     // estimated ground as an inspectable architectural element.
-    const land = includeLandscape && garden.visible && ray.intersectObject(garden.userData.land)[0]
-    for (const hit of ray.intersectObject(model, true)) {
-      if (land && land.distance < hit.distance) return land
+    const targets = [model]
+    if (garden.visible) {
+      targets.push(...landmarks)
+      if (includeLandscape) targets.push(garden.userData.land)
+    }
+    for (const hit of ray.intersectObjects(targets)) {
+      if (hit.object === garden.userData.land) return hit
       if (clip.checked && hit.point.y > plane.constant) continue
       let owner = hit.object
-      while (owner && !owner.userData.guid && !facades.includes(owner)) owner = owner.parent
+      while (owner && !owner.userData.guid && !owner.userData.location && !facades.includes(owner)) owner = owner.parent
       if (owner?.visible && hit.object.visible) return { owner, point: hit.point }
     }
-    return land
   }
 
   function inspect(e) {
     clearSelection()
     const hit = pick(e)
     if (!hit) return
+    if (hit.owner.userData.location) {
+      $('category').textContent = hit.owner.userData.location
+      $('elementName').textContent = hit.owner.name
+      $('detail').textContent = 'Illustrative model · Landscape'
+      info.hidden = false
+      return
+    }
     if (facades.includes(hit.owner)) {
       $('category').textContent = 'House details'
       $('elementName').textContent = hit.owner.name
@@ -238,6 +248,7 @@ export async function createModel(root, bytes) {
     trackResources(model)
     model.updateMatrixWorld(true)
     garden = createGarden(model)
+    landmarks.push(...garden.children.filter(n => n.userData.location))
     const occlusion = addOcclusion(model, garden)
     if (occlusion) textures.add(occlusion)
     trackResources(garden)
@@ -254,7 +265,7 @@ export async function createModel(root, bytes) {
     on(height, 'input', () => { clip.checked = true; cut() })
     on(clip, 'change', cut)
     on(trees, 'change', greenery)
-    on(planting, 'change', surroundings)
+    on(planting, 'change', () => { clearSelection(); surroundings() })
     on(details, 'change', () => { clearSelection(); surroundings() })
     on($('dismiss'), 'click', clearSelection)
     reset()

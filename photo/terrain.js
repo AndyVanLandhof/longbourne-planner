@@ -58,9 +58,24 @@ export function level(x, z) {
   return pasture + hanger(n, e) * (ridge - pasture)
 }
 
-// Keep indoor movement at the BIMx datum. Beyond the garden follow the
-// sloping fields, so the viewer can walk up the lane and down the west field.
+// Walk on the finished surfaces instead of the land beneath the buildings.
+// Approximate the two flights down to the lower lawn with smooth ramps.
 export function walkingLevel(x, z) {
-  const outside = Math.max(-z - 29, z - 33, x - 37, -x - 50)
-  return smooth(outside, 0, 5) * level(x, z)
+  const inHouse = x >= -47.09 && x <= -23.69 && z >= -11.41 && z <= 4.04
+  const inBarn = x >= -3.6 && x <= 5.52 && z >= -10.8 && z <= 7.75
+  const wing = x >= 5.52 && x <= 9.75 && z >= -1.48 && z <= 7.47
+  const link = x >= -15.81 && x < -3.6 && z >= -.92 && z <= 1.74
+  if (inHouse || inBarn || wing || link) return 0
+  if (x >= -15.81 && x < -3.6 && z >= -5.78 && z < -.92) return -.02
+
+  const ground = level(x, z)
+  if (abs(x + 35.38) < 1.8 && z < -15 && z > -17.4)
+    return -.15 + (ground + .15) * smooth(-z, 15.1, 17.4)
+  if (x >= -50.72 && x < -49.3 && z <= 1 && z > -3.5)
+    return -.15 + (ground + .15) * smooth(-z, 1.25, 3.5)
+  if (x >= -49.3 && x <= -1.31 && z > -15 && z <= 26.13) return -.15
+  if (x >= -87 && x < -49.3 && abs(z - 14) <= 2.1) return -.15
+  if (x >= -23.69 && x < 16.19 && z >= -27.05 && z < -10.8) return -.15
+  if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 31.85) return .49
+  return ground
 }
