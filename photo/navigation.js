@@ -1,10 +1,18 @@
 import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
+import { walkingLevel, north } from './terrain.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
-// The converted BIMx scene is in metres. +X points north and +Y points up.
+// The converted BIMx scene is in metres. +X is plan north and +Y is up.
 // Horizontal field of view keeps the same building frontage on different screens.
 const views = {
   aerial: { eye: [-53, 60, -109.5], target: [-19, 2.7, -1.5], fov: 31 },
+  // The overhead view is rotated to the supplied map, independent of the
+  // original plan view. A small offset fixes the heading at the zenith.
+  setting: { eye: [29 - .01 * north[0], 218, -31 - .01 * north[1]], target: [29, 0, -31], span: [224, 197] },
+  country: { eye: [-137, 79, -133], target: [19, 0, -3], fov: 69 },
+  hanger: { eye: [-50, 16, -43], target: [95, 5, 16], fov: 77 },
+  slope: { eye: [-107, 12, -65], target: [-5, -9, -50], fov: 84 },
+  lane: { eye: [-111, 6.7, -4.2], target: [-75, 1.4, 23], fov: 72 },
   lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
   garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
   east:   { eye: [-35.39, 1.85, 28.5], target: [-35.39, 4.38, 4], fov: 64 },
@@ -21,6 +29,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
+export const landscapeViews = new Set(['setting', 'country', 'hanger', 'slope', 'lane'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -45,6 +54,8 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
   const stage = $('model-stage'), canvas = $('canvas'), menu = $('viewpoint')
   const held = new Map(), direction = new Vector3(), right = new Vector3()
   let orbit, camera, mode, span, horizontal, lastFrame, pointer, glide, fast = false
+  const landscape = $('planting')
+  const eyeLevel = pos => eyeHeight + (landscape.checked && !landscape.disabled ? walkingLevel(pos.x, pos.z) : 0)
   const focus = () => canvas.focus({ preventScroll: true })
 
   function resize() {
@@ -81,7 +92,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     const view = views[preset]
     span = view?.span
     horizontal = view?.fov || 88
-    camera = span ? new OrthographicCamera(-1, 1, 1, -1, 0.05, 900) : new PerspectiveCamera(55, 1, 0.035, 900)
+    camera = span ? new OrthographicCamera(-1, 1, 1, -1, 0.05, 3200) : new PerspectiveCamera(55, 1, 0.035, 3200)
     camera.position.copy(eye)
     camera.rotation.order = 'YXZ'
     camera.lookAt(target)
@@ -89,7 +100,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
       orbit = new OrbitControls(camera, canvas)
       orbit.target.copy(target)
       orbit.minDistance = 0.16
-      orbit.maxDistance = 270
+      orbit.maxDistance = 1150
       orbit.minZoom = 0.25
       orbit.maxZoom = 150
       // Keep the aerial presets upright, but let a visitor looking up at
@@ -123,8 +134,8 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     const look = camera.getWorldDirection(new Vector3())
     if (next === 'walk') {
       // From the aerial or plan view, land on the lawn facing the arched entrance.
-      if (eye.y > 9 || Math.abs(look.y) > 0.9 || eye.z < -48) return setView('approach')
-      eye.y = eyeHeight
+      if (eye.y - eyeLevel(eye) > 20 || Math.abs(look.y) > 0.9) return setView('approach')
+      eye.y = eyeLevel(eye)
       look.y = 0
       look.normalize()
     } else if (orbit) {
@@ -150,7 +161,8 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     const amount = distance / length
     camera.position.addScaledVector(direction, forward * amount)
       .addScaledVector(right, side * amount).addScaledVector(up, lift * amount)
-    if (mode === 'fly') camera.position.y = clamp(camera.position.y, -20, 250)
+    if (mode === 'walk') camera.position.y = eyeLevel(camera.position)
+    if (mode === 'fly') camera.position.y = clamp(camera.position.y, -65, 420)
     menu.value = ''
     glide = null
     schedule()
@@ -163,6 +175,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
       if (t < 1) schedule()
       else glide = null
     }
+    if (mode === 'walk') camera.position.y = eyeLevel(camera.position)
     if (!held.size) return
     const dt = clamp((time - lastFrame) / 1000, 0, .1)
     lastFrame = time
@@ -200,7 +213,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
   }
 
   function goTo(e) {
-    const hit = pick(e)
+    const hit = pick(e, true)
     if (!hit) return
     clear()
     menu.value = ''
@@ -213,7 +226,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
       orbit.update()
     } else {
       const from = camera.position.clone(), to = hit.point.clone()
-      if (mode === 'walk') to.y = eyeHeight
+      if (mode === 'walk') to.y = eyeLevel(to)
       const distance = from.distanceTo(to)
       if (distance < .45) return
       to.lerp(from, .4 / distance)

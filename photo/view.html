@@ -45,22 +45,35 @@
       <div class="float places">
         <select id="viewpoint" aria-label="Go to a viewpoint">
           <option value="" disabled>Go to view…</option>
-          <option value="aerial" selected>Aerial</option>
-          <option value="lawn">West lawn</option>
-          <option value="garden">Garden</option>
-          <option value="east">East entrance</option>
-          <option value="drive">From the drive</option>
-          <option value="south">South terrace</option>
-          <option value="cottage">Cottage &amp; garages</option>
-          <option value="side">Courtyard</option>
-          <option value="barn">Barn &amp; loggia</option>
-          <option value="approach">Approach on foot</option>
-          <option value="doors">Barn doors</option>
-          <option value="loggia">Under the loggia</option>
-          <option value="inside">Inside the barn</option>
-          <option value="out">Looking out</option>
-          <option value="west">West elevation</option>
-          <option value="top">Plan ↑ N</option>
+          <optgroup label="House and barn">
+            <option value="aerial" selected>Aerial</option>
+            <option value="lawn">West lawn</option>
+            <option value="garden">Garden</option>
+            <option value="east">East entrance</option>
+            <option value="drive">From the drive</option>
+            <option value="south">South terrace</option>
+            <option value="cottage">Cottage &amp; garages</option>
+            <option value="side">Courtyard</option>
+            <option value="barn">Barn &amp; loggia</option>
+          </optgroup>
+          <optgroup label="Surrounding countryside">
+            <option value="setting">Site overhead</option>
+            <option value="country">Wider setting</option>
+            <option value="hanger">Ashford Hanger</option>
+            <option value="slope">West fields</option>
+            <option value="lane">Hedged lane</option>
+          </optgroup>
+          <optgroup label="On foot">
+            <option value="approach">Approach on foot</option>
+            <option value="doors">Barn doors</option>
+            <option value="loggia">Under the loggia</option>
+            <option value="inside">Inside the barn</option>
+            <option value="out">Looking out</option>
+          </optgroup>
+          <optgroup label="Drawings">
+            <option value="west">West elevation</option>
+            <option value="top">Plan ↑ N</option>
+          </optgroup>
         </select>
       </div>
       <div class="float pad" role="group" aria-label="Move" hidden>
@@ -82,10 +95,10 @@
       </aside>
     </div>
     <footer>
-      <div class="caption"><strong>Architect’s pool scheme · 1 August 2025</strong><small>House details estimated from photos · Read only</small></div>
+      <div class="caption"><strong>Architect’s pool scheme · 1 August 2025</strong><small>House details and landscape estimated · Read only</small></div>
       <div class="tools">
         <label title="Show the existing house and cottage details estimated from photographs"><input id="details" type="checkbox" checked> House details</label>
-        <label><input id="planting" type="checkbox" checked> Garden</label>
+        <label title="Show the garden and surrounding countryside"><input id="planting" type="checkbox" checked> Landscape</label>
         <label><input id="trees" type="checkbox"> BIMx trees</label>
         <label><input id="clip" type="checkbox"> Cut above</label>
         <input id="height" type="range" min="-3.5" max="11" step=".05" value="1.5" aria-label="Cut height in metres">

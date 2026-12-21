@@ -9,7 +9,7 @@ import { addReflections } from './glazing.js'
 import { addOcclusion } from './occlusion.js'
 import { createGarden } from './garden.js'
 import { springSky } from './sky.js'
-import { navigation } from './navigation.js'
+import { navigation, landscapeViews } from './navigation.js'
 import skyURL from './immenstadter_horn_1k.hdr'
 
 function afternoon(scene, renderer, sky) {
@@ -47,7 +47,7 @@ export async function createModel(root, bytes) {
   const scene = new THREE.Scene(), ray = new THREE.Raycaster()
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5)
   const dome = springSky()
-  const fog = new THREE.Fog(0xe0e8ea, 50, 295)
+  const fog = new THREE.Fog(0xdbe8f2, 75, 1720)
   const events = new AbortController()
   const on = (el, type, handler, options) => el.addEventListener(type, handler, { ...options, signal: events.signal })
   const geometries = new Set(), materials = new Set(), textures = new Set()
@@ -70,8 +70,8 @@ export async function createModel(root, bytes) {
         const near = camera.position.y > 20 ? 0.8 : 0.055
         if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
       }
-      fog.near = Math.max(50, nav.camera.position.y * 2.4)
-      fog.far = fog.near + 220
+      fog.near = Math.max(75, camera.position.y * 1.4)
+      fog.far = fog.near + 1645
       renderer.render(scene, nav.camera)
     })
   }
@@ -93,15 +93,20 @@ export async function createModel(root, bytes) {
     schedule()
   }
 
-  function pick(e) {
+  function pick(e, includeLandscape = false) {
     const r = canvas.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) * 2 / r.width - 1, 1 - (e.clientY - r.top) * 2 / r.height), nav.camera)
+    // Double-clicking fields can change the orbit focus without treating
+    // estimated ground as an inspectable architectural element.
+    const land = includeLandscape && garden.visible && ray.intersectObject(garden.userData.land)[0]
     for (const hit of ray.intersectObject(model, true)) {
+      if (land && land.distance < hit.distance) return land
       if (clip.checked && hit.point.y > plane.constant) continue
       let owner = hit.object
       while (owner && !owner.userData.guid && !facades.includes(owner)) owner = owner.parent
       if (owner?.visible && hit.object.visible) return { owner, point: hit.point }
     }
+    return land
   }
 
   function inspect(e) {
@@ -174,7 +179,8 @@ export async function createModel(root, bytes) {
 
   function onPlace(mode, preset) {
     plan = preset === 'top'
-    if (mode === 'walk' && clip.checked) {
+    if (landscapeViews.has(preset)) planting.checked = true
+    if ((mode === 'walk' || landscapeViews.has(preset)) && clip.checked) {
       clip.checked = false
       cut()
     } else surroundings()

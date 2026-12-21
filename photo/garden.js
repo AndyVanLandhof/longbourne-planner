@@ -1,10 +1,12 @@
 import * as THREE from 'three'
+import { level } from './terrain.js'
+import { addLane } from './lane.js'
+import { countryside, fieldMaterial, fieldColour } from './countryside.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // An illustrative landscape around the existing site mesh. All distances are
 // in metres. No bitmaps, survey data or additional requests are required.
 const { sin, cos, PI } = Math
-const { smoothstep } = THREE.MathUtils
 
 function paint(size, draw) {
   const canvas = document.createElement('canvas')
@@ -83,20 +85,7 @@ function flowers(random, purple) {
   })
 }
 
-// A mostly flat garden, rising gently into layered ridges beyond the site.
-// The raised lawns have exposed edges in the authoring model.
-function level(x, z) {
-  const distance = Math.hypot(x + 14, z)
-  const bank = smoothstep(x, 16, 18) * (1 - smoothstep(x, 38, 47)) * (1 - smoothstep(Math.abs(z), 32, 39))
-  const ridge = 0.46 + 0.18 * sin(x / 23) + 0.14 * cos(z / 38) + 0.23 * sin((x + z) / 53)
-  // A lower lawn wraps the retaining wall, blending back into the fields.
-  const returnWidth = 0.4 + 12 * (1 - smoothstep(z, -39, -27))
-  const lower = (1 - smoothstep(x, -23.7 - returnWidth, -23.7)) * smoothstep(x, -97, -78)
-    * (1 - smoothstep(z, 5, 10)) * smoothstep(z, -53, -32)
-  return -0.218 - lower * 1.36 + 0.64 * bank + smoothstep(distance, 65, 245) * 45 * ridge
-}
-
-function ground(model) {
+function ground(model, fieldMap) {
   // Keep the landscape entirely out of the sunken rooms, pool and stairs.
   const lower = new THREE.Box3()
   let lawn
@@ -110,8 +99,11 @@ function ground(model) {
   })
   const coords = (lo, hi) => {
     const values = new Set([-24.1, -23.7, 5, 10])
-    for (let i = -75; i <= 75; i++) {
-      values.add(i * (Math.abs(i) < 31 ? 2 : 2 + (Math.abs(i) - 30) * 0.115))
+    // Keep the terrain fine near buildings and road edges. Further out,
+    // the mesh only has to carry the valley contours and distant crest.
+    for (let i = 0; i <= 2600; i += i < 126 ? 2 : i < 290 ? 5 : i < 1100 ? 12 : 55) {
+      values.add(i)
+      values.add(-i)
     }
     if (lo < hi) { values.add(lo); values.add(hi) }
     return [...values].sort((a, b) => a - b)
@@ -135,15 +127,10 @@ function ground(model) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const material = lawn?.clone() || new THREE.MeshLambertMaterial({ color: 0x819753 })
-  material.vertexColors = true
-  // Broken, darker greens on the skyline and beyond the nearby grass.
+  const material = fieldMaterial(lawn, fieldMap)
   const colors = []
   for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i], z = positions[i + 2]
-    const far = smoothstep(Math.hypot(x + 14, z), 33, 80)
-    const patch = 0.47 + 0.16 * sin(x / 12) + 0.13 * sin((x + z * 0.3) / 4.7) + 0.12 * cos(z / 8)
-    colors.push(1 - far * patch, 1 - far * patch * 0.78, 1 - far * patch * 0.27)
+    colors.push(...fieldColour(positions[i], positions[i + 2]))
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   const mesh = new THREE.Mesh(geometry, material)
@@ -260,8 +247,7 @@ function terraces(group, model, random) {
 
 export function createGarden(model) {
   const group = new THREE.Group()
-  group.name = 'Spring garden'
-  group.add(ground(model))
+  group.name = 'Spring landscape'
   let seed = 577
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const between = (lo, hi) => lo + random() * (hi - lo)
@@ -364,18 +350,11 @@ export function createGarden(model) {
       }
     }
   }
-  // The lawn is kept clear along the west approach and through the axis of
-  // the garden doors. Lower accents give way to larger specimen trees.
-  for (const [x, z, h] of [
-    [-74, -25, 16], [-83, 5, 13], [-66, 32, 17], [-55, 35, 11],
-    [-31, 38, 14], [-13, 38, 11], [-4, 33, 13], [8, 26, 10],
-    [35, 18, 14], [36, 2, 10], [31, -21, 14], [18, -38, 16],
-    [-49, 39, 14], [-39, 41, 16], [-60, 31, 11], [-36, 46, 22],
-    [-10, 45, 17], [12, 38, 21], [23, 36, 11], [38, -9, 15]
-  ]) tree(x, z, h)
-  tree(29, -6, 6, true)
+  // Specimens within the grounds. Leave the west pasture open and
+  // concentrate the woodland beyond the north edge of the garden.
+  for (const [x, z, h] of [[-55, -35, 12], [-59, -31, 9], [-74, -1, 9],
+    [-19, 28, 14], [-9, 41, 10], [-12, 52, 7]]) tree(x, z, h)
   tree(6, 17, 5, true)
-  tree(-81, -16, 8, true)
 
   function border(x, z, dx, dz, hedge = false, y = -0.15) {
     const n = Math.ceil(Math.hypot(dx, dz) / (hedge ? 0.5 : 0.26))
@@ -421,14 +400,6 @@ export function createGarden(model) {
         cloud(x + dx * 0.29, 0.16 + y * 0.27, z + dz * 0.29, 0.45, 0.43, tint, leaves, 2)
       }
     }
-  }
-  // Distant woodland is much cheaper than the trees near the house.
-  for (let i = 0; i < 680; i++) {
-    const a = random() * PI * 2, distance = between(103, 225)
-    const x = cos(a) * distance - 14, z = sin(a) * distance
-    const h = between(7, 22)
-    const color = new THREE.Color(0x637f44).multiplyScalar(between(0.7, 1.4))
-    cloud(x, level(x, z) + 0.25 * h, z, h * 1.4, h * 1.33, color, woods, 3)
   }
   terraces(group, model, random)
   // Potted bays and evergreen foundation shrubs flanking the entrance.
@@ -492,10 +463,11 @@ export function createGarden(model) {
   for (let x = -78; x < -49.55; x += 0.27) {
     cloud(x, 1.05, 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
   }
-  // Frame the view from the west without closing the sightline to the
-  // arched barn doors. The crowns cast broken shadows across the grass.
-  tree(-33, -38, 13)
-  tree(-10, -43, 15)
+  const fieldMap = countryside({ tree, cloud, woods, branch })
+  const land = ground(model, fieldMap)
+  group.userData.land = land
+  group.add(land)
+  addLane(group, level, tree, cloud)
   batches.forEach(draw => draw())
   return group
 }
