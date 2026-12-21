@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { timberOption } from './timber.js'
 import { finishes } from './finishes.js'
 import { addHouse } from './house.js'
 import { addCottage } from './cottage.js'
@@ -51,7 +52,7 @@ export async function createModel(root, bytes) {
   const events = new AbortController()
   const on = (el, type, handler, options) => el.addEventListener(type, handler, { ...options, signal: events.signal })
   const geometries = new Set(), materials = new Set(), textures = new Set()
-  let nav, renderer, model, observer, sun, garden, sky, reflections, pending, disposed = false
+  let nav, renderer, model, observer, sun, garden, sky, reflections, timber, pending, disposed = false
   let highlighted = [], plan = false
 
   // Render on demand, continuing the frame loop only while the camera is moving.
@@ -144,6 +145,13 @@ export async function createModel(root, bytes) {
     info.hidden = false
   }
 
+  function setWoodBuilt(enabled) {
+    clearSelection()
+    timber.set(enabled)
+    renderer.shadowMap.needsUpdate = true
+    schedule()
+  }
+
   function surroundings() {
     const showSite = !plan && !clip.checked
     dome.visible = showSite && nav.camera.isPerspectiveCamera
@@ -216,6 +224,7 @@ export async function createModel(root, bytes) {
     sun?.shadow.dispose()
     garden?.traverse(n => { if (n.isInstancedMesh) n.dispose() })
     reflections?.dispose()
+    timber?.dispose()
     sky?.dispose()
     dome.material.uniforms.grain.value.dispose()
     dome.material.dispose()
@@ -249,7 +258,8 @@ export async function createModel(root, bytes) {
     model.updateMatrixWorld(true)
     garden = createGarden(model)
     landmarks.push(...garden.children.filter(n => n.userData.location))
-    const occlusion = addOcclusion(model, garden)
+    timber = timberOption(model)
+    const occlusion = addOcclusion(model, garden, [timber.material])
     if (occlusion) textures.add(occlusion)
     trackResources(garden)
     scene.add(garden, dome)
@@ -269,7 +279,7 @@ export async function createModel(root, bytes) {
     on(details, 'change', () => { clearSelection(); surroundings() })
     on($('dismiss'), 'click', clearSelection)
     reset()
-    return { dispose, resize, setView: nav.setView, stop: nav.stop }
+    return { dispose, resize, setWoodBuilt, setView: nav.setView, stop: nav.stop }
   } catch (error) {
     dispose()
     throw error

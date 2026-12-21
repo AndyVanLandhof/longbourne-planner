@@ -43,6 +43,7 @@ export function mount(host, api, activation) {
   function show(id) {
     if (id !== 'model') viewer?.stop();
     for (const name of ['gallery', 'model', 'notice']) $(name).hidden = name !== id;
+    $('finish').hidden = id !== 'model';
     $('still').setAttribute('aria-pressed', String(mode === 'gallery'));
     $('explore').setAttribute('aria-pressed', String(mode === 'model'));
   }
@@ -90,6 +91,7 @@ export function mount(host, api, activation) {
         loading3D ??= loadModel();
         try {
           viewer = await loading3D;
+          if (finishSelect.value === 'wood') viewer.setWoodBuilt(true);
         } catch (error) {
           console.error('Cannot open the 3D model', error);
           loading3D = null;
@@ -139,6 +141,19 @@ export function mount(host, api, activation) {
       notice('Could not open the views', 'Check your connection and sign in again if asked.', 'retry');
     } finally { opening = null; }
   }
+
+  // The finish is local to the live model. Keep it through camera changes
+  // and visits to the fixed spring illustrations, without editing a design.
+  const finishButtons = root.querySelectorAll('[data-finish]');
+  const finishSelect = $('compact-finish');
+  function changeFinish(value) {
+    viewer.setWoodBuilt(value === 'wood');
+    finishSelect.value = value;
+    for (const b of finishButtons) b.setAttribute('aria-pressed', String(b.dataset.finish === value));
+    $('canvas').focus({ preventScroll: true });
+  }
+  for (const b of finishButtons) b.onclick = () => changeFinish(b.dataset.finish);
+  finishSelect.onchange = () => changeFinish(finishSelect.value);
 
   $('choose').onclick = () => $('source').click();
   $('source').onchange = async e => {

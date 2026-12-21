@@ -32,6 +32,8 @@ Open `/#photo` and sign in. On first use, select the original BIMx export dated 
 
 **Live 3D** opens on an aerial view of the architect's August 2025 pool scheme. The spring garden and finishes are illustrative. The original model is read-only. Use the planner's Plan and 3D tabs for the current layout and furniture.
 
+Choose **Barn & loggia** or **Barn doors** and switch between **Brick & flint** and **Wood Built** at the top of Live 3D. On narrow screens, use the finish menu. The timber option shows weathered brown horizontal featheredge boards and oak trim on the barn and loggia. You can change finishes from any camera position, including while walking. The choice stays local to the open viewer. The three Spring views are fixed illustrations.
+
 - **Orbit** by dragging. Shift-drag pans, scrolling zooms and double-clicking sets a new centre of rotation. Click once to inspect an element.
 - **Walk** from the aerial view to start on the lawn. Use the arrow keys or WASD to move relative to the direction you are facing. Slide two fingers on the trackpad or drag to look around. On a numeric keypad, 4 and 6 turn left and right, and 8 and 2 look up and down. The editable 3D tab uses the same controls.
 - Live 3D also has **Walk** and **Look** pads. You can use both at once. Double-click a point to move towards it. Eye height is 1.65 m above the floor or estimated ground surface. The camera follows the lawn, drive and terrace steps and can pass through walls and gates.

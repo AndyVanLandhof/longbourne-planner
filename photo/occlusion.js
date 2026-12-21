@@ -102,7 +102,7 @@ const shade = `
   }
 `
 
-export function addOcclusion(model, garden) {
+export function addOcclusion(model, garden, alternatives = []) {
   const device = globalThis.navigator
   if (device?.deviceMemory <= 2 || device?.hardwareConcurrency <= 2) return null
   let texture
@@ -113,7 +113,7 @@ export function addOcclusion(model, garden) {
     if (error instanceof RangeError) return null
     throw error
   }
-  const materials = new Set()
+  const materials = new Set(alternatives)
   for (const group of [model, garden]) {
     group?.traverseVisible(node => {
       const m = node.material

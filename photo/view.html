@@ -1,6 +1,14 @@
 <div id="panel">
   <header>
     <h2>Longbourne Barn</h2>
+    <div class="switch" id="finish" role="group" aria-label="Barn exterior" hidden>
+      <button data-finish="masonry" aria-pressed="true" title="Brick dressings with flint and clunch">Brick &amp; flint</button>
+      <button data-finish="wood" aria-pressed="false" title="Horizontal featheredge weatherboards and oak joinery">Wood Built</button>
+      <select id="compact-finish" aria-label="Barn exterior">
+        <option value="masonry">Brick &amp; flint</option>
+        <option value="wood">Wood Built</option>
+      </select>
+    </div>
     <div class="switch" role="group" aria-label="Presentation">
       <button id="explore" aria-pressed="true" title="Architect’s pool scheme from August 2025 with proposed finishes">Live 3D</button>
       <button id="still" aria-pressed="false">Spring views</button>
