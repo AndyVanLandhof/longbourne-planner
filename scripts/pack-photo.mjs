@@ -2,14 +2,29 @@
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
+import { basename } from 'node:path';
 
-const [bimx, glb, garden, lawn, doorway] = process.argv.slice(2);
-if (!doorway) throw Error('Expected original.bimx model.glb garden.webp lawn.webp doorway.webp');
+const [bimx, glb, ...images] = process.argv.slice(2);
+const viewsOnly = glb === '--views';
+if (!glb || (viewsOnly ? !images.length : images.length < 3))
+  throw Error('Expected original.bimx model.glb garden.webp lawn.webp doorway.webp [rooms…] or original.bimx --views file.webp …');
+const assets = new Map();
+if (!viewsOnly) assets.set('model', glb);
+for (const [i, path] of images.entries()) {
+  const name = (!viewsOnly && ['garden', 'lawn', 'doorway'][i]) || basename(path, '.webp');
+  if (!/^[a-z][a-z0-9-]*$/.test(name) || name === 'model' || assets.has(name))
+    throw Error('Invalid or duplicate view name: ' + name);
+  assets.set(name, path);
+}
 const key = createHash('sha256').update('Longbourne photo v1\0').update(await readFile(bimx)).digest();
 const verifier = createHash('sha256').update(key).digest('hex');
+if (viewsOnly && verifier !== (await import('../photo/verifier.js')).verifier)
+  throw Error('Choose the same BIMx export as the installed model.');
 await mkdir('photo/assets', { recursive: true });
-for (const [name, path] of Object.entries({ garden, lawn, doorway, model: glb })) {
+for (const [name, path] of assets) {
   const bytes = await readFile(path);
+  if (name !== 'model' && (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP'))
+    throw Error('Expected a WebP image for ' + name);
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(Buffer.from(name));
@@ -17,4 +32,4 @@ for (const [name, path] of Object.entries({ garden, lawn, doorway, model: glb })
   const sealed = Buffer.concat([iv, cipher.update(data), cipher.final(), cipher.getAuthTag()]);
   await writeFile('photo/assets/' + name + '.bin', sealed);
 }
-await writeFile('photo/verifier.js', 'export const verifier = ' + JSON.stringify(verifier) + ';\n');
+if (!viewsOnly) await writeFile('photo/verifier.js', 'export const verifier = ' + JSON.stringify(verifier) + ';\n');

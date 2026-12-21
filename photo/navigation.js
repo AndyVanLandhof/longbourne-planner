@@ -18,7 +18,8 @@ const views = {
   route: { eye: [30 - .01 * north[0], 275, -67 - .01 * north[1]], target: [30, 0, -67], span: [307, 282] },
   fence: { eye: [-15, level(-15, -154.6) + eyeHeight, -154.6], target: [-3, level(-3, -159.7) + 1, -159.7], fov: 75 },
   lane: { eye: [-111, 6.7, -4.2], target: [-75, 1.4, 23], fov: 72 },
-  lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
+  // Match the cameras used to set out the Spring views.
+  lawn:   { eye: [-21, 2.3, -66], target: [-21, 4.56, -8], fov: 53 },
   garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
   east:   { eye: [-35.39, 1.85, 19.2], target: [-35.39, 4.38, 4], fov: 89 },
   parking: { eye: [-34.92, 2.56, 30.95], target: [-32.64, 1.51, 23], fov: 92 },
@@ -33,7 +34,7 @@ const views = {
   side:   { eye: [25, 8, 17], target: [-16, 1, -4], fov: 75 },
   barn:   { eye: [-10, 3, -31], target: [-5.1, 2.5, -7.5], fov: 64 },
   approach: { eye: [-3.5, eyeHeight, -21], target: [0.8, 2.1, -10], walk: true },
-  doors:  { eye: [0.1, eyeHeight, -14.35], target: [0.9, 1.5, -10.6], walk: true },
+  doors:  { eye: [1.57, eyeHeight, -16.32], target: [.9, 1.64, -10.833], fov: 68, walk: true },
   loggia: { eye: [-14.6, eyeHeight, -4.96], target: [-4, 1.2, -3.55], walk: true },
   inside: { eye: [0.9, eyeHeight, -9.88], target: [0.9, 1.3, 4], walk: true },
   out:    { eye: [0.58, eyeHeight, 6.44], target: [0.58, 1.52, -10.6], walk: true },
