@@ -24,8 +24,9 @@ nav,.switch,.float{gap:3px;justify-content:center}
 [data-finish=masonry]::before{background:repeating-linear-gradient(#a75037 0 4px,#e5c7ae 4px 5px);border-right:6px solid #cbbb9d}
 [data-finish=wood]::before{background:repeating-linear-gradient(#74533a 0 1px,#ad8761 1px 4px)}
 #compact-finish{display:none;color:inherit;background:transparent;border:0;font:inherit;padding:6px 2px}
-@media(max-width:750px){header:has(#finish:not([hidden])) h2{display:none}#finish{margin-right:0}}
-@media(max-width:510px){#finish button{display:none}#compact-finish{display:block}header .switch button{padding-inline:5px}}
+@media(max-width:930px){header:has(#finish:not([hidden])) h2{display:none}#finish{margin-right:0}}
+@media(max-width:660px){#finish button{display:none}#compact-finish{display:block}header .switch button{padding-inline:5px}}
+@media(max-width:480px){header{justify-content:space-between}#finish{order:3;margin:auto}}
 .icon{font:22px/1 system-ui;width:34px;height:34px;display:grid;place-items:center;padding:0}
 #frame,#model-stage{position:relative;min-height:0;min-width:0;overflow:hidden;outline-offset:-3px;touch-action:none}
 #frame{background:#10211c;display:grid;place-items:center}
@@ -73,8 +74,22 @@ output{font:12px var(--f-num);width:7ch;text-align:right}
 @media(max-height:500px){footer{flex-direction:row;justify-content:center}footer .caption{display:none}#info{bottom:8px;left:8px;max-width:calc(100% - 170px)}}
 
 /* Navigation floats over the stage so the model keeps its full height. */
-#jump{color:var(--forest);background:var(--wash)}
-#jump:hover{background:var(--forest);color:white}
+#jump,#open-plan{color:var(--forest);background:var(--wash)}
+#jump:hover,#open-plan:hover{background:var(--forest);color:white}
+#open-plan,.plan-head{display:flex;align-items:center;gap:8px}
+#room-picker{cursor:pointer;max-width:55vw;background:transparent;color:inherit;border:none;font:inherit;padding:6px}
+#room-nav button:hover{background:var(--paper)}
+#room-dialog{width:min(750px,96vw,105vh);max-width:96vw;max-height:96vh;border:0;border-radius:14px;padding:clamp(12px,2vw,24px);color:inherit;background:var(--paper)}
+#room-dialog::backdrop{background:#0c201bbd}
+.plan-head{justify-content:space-between}
+.plan-head span{font:normal 18px Georgia,serif;color:var(--sub)}
+#room-dialog p{margin:3px 0 12px;color:var(--sub)}
+#plan-map svg{width:100%;height:auto}
+@media(max-height:500px){
+  #room-dialog{width:min(96vw,88vh);padding:8px}
+  .plan-head h3{font-size:18px}
+  #room-dialog p{display:none}
+}
 #model nav button{display:flex;align-items:center;gap:6px}
 #model nav svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
 .places{right:16px;top:14px}

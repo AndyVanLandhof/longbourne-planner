@@ -1,12 +1,8 @@
 import layout from './view.html';
 import css from './view.css';
+import roomPlan from './room-plan.svg';
 import { verifier } from './verifier.js';
-
-const scenes = {
-  garden: ['The house and barn', 'Spring aerial illustration of the barn, loggia and existing house'],
-  lawn: ['From the west lawn', 'Garden elevation with the loggia meeting the conservatory'],
-  doorway: ['Brick, flint and steel', 'Arched glazed door with red brick reveals and coursed flint'],
-};
+import { rooms, scenes } from './scenes.js';
 
 const encode = text => new TextEncoder().encode(text);
 const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
@@ -38,13 +34,23 @@ export function mount(host, api, activation) {
   const $ = id => root.getElementById(id);
   const image = $('scene'), frame = $('frame'), model = $('model');
   const photos = new Map();
-  let key, viewer, mode = 'model', scene = 'garden', opening, loading3D, jump;
+  const roomNames = Object.keys(rooms);
+  const picker = $('room-picker'), dialog = $('room-dialog');
+  let key, viewer, mode = 'model', scene = 'garden', room = roomNames[0], opening, loading3D, jump;
+  // Bookmarks open a single protected illustration without loading the GLB.
+  const initial = location.hash.match(/^#photo\/([a-z-]+)$/)?.[1];
+  if (Object.hasOwn(rooms, initial)) { mode = 'interiors'; room = initial; }
+  if (Object.hasOwn(scenes, initial)) { mode = 'gallery'; scene = initial; }
 
   function show(id) {
+    if (!host.hidden && id !== 'notice') {
+      history.replaceState(null, '', id === 'model' ? '#photo' : '#photo/' + (mode === 'interiors' ? room : scene));
+    }
     if (id !== 'model') viewer?.stop();
     for (const name of ['gallery', 'model', 'notice']) $(name).hidden = name !== id;
     $('finish').hidden = id !== 'model';
     $('still').setAttribute('aria-pressed', String(mode === 'gallery'));
+    $('interiors').setAttribute('aria-pressed', String(mode === 'interiors'));
     $('explore').setAttribute('aria-pressed', String(mode === 'model'));
   }
   function notice(title, advice = '', action = '') {
@@ -84,7 +90,6 @@ export function mount(host, api, activation) {
   }
   async function display() {
     if (!key) return;
-    const name = scene;
     if (mode === 'model') {
       if (!viewer) {
         notice('Opening the 3D view…', 'Loading the architect’s model, garden and finishes.');
@@ -107,22 +112,34 @@ export function mount(host, api, activation) {
       }
       return;
     }
+    const inside = mode === 'interiors';
+    const name = inside ? room : scene;
+    const [title, alt] = inside ? rooms[name] : scenes[name];
+    const current = () => inside ? mode === 'interiors' && room === name : mode === 'gallery' && scene === name;
     if (!photos.has(name)) {
-      notice('Opening ' + scenes[name][0].toLowerCase() + '…');
+      notice('Opening ' + title.toLowerCase() + '…');
+      let url;
       try {
         const data = await readAsset(key, name);
-        const url = URL.createObjectURL(new Blob([data], { type: 'image/webp' }));
+        url = URL.createObjectURL(new Blob([data], { type: 'image/webp' }));
         const preload = new Image();
         preload.src = url;
         await preload.decode();
-        photos.set(name, url);
+        if (photos.has(name)) URL.revokeObjectURL(url);
+        else photos.set(name, url);
       } catch {
-        if (mode === 'gallery' && scene === name) notice('The illustration could not open', 'Check your connection and try again.', 'retry');
+        if (url) URL.revokeObjectURL(url);
+        if (current()) notice('The illustration could not open', 'Check your connection and try again.', 'retry');
         return;
       }
     }
-    if (mode !== 'gallery' || scene !== name) return;
-    [$('caption').textContent, image.alt] = scenes[name];
+    if (!current()) return;
+    $('caption').textContent = title;
+    $('credit').textContent = inside ? 'Option A · AI illustration' : 'AI illustration · Proposed finishes and planting';
+    $('jump').hidden = $('spring-nav').hidden = inside;
+    $('open-plan').hidden = $('room-nav').hidden = !inside;
+    picker.value = room;
+    image.alt = alt;
     image.src = photos.get(name);
     for (const b of root.querySelectorAll('[data-scene]')) b.setAttribute('aria-pressed', String(b.dataset.scene === name));
     show('gallery');
@@ -172,11 +189,53 @@ export function mount(host, api, activation) {
   $('retry').onclick = open;
   $('explore').onclick = () => { mode = 'model'; open(); };
   $('still').onclick = () => { mode = 'gallery'; jump = null; open(); };
+  $('interiors').onclick = () => { mode = 'interiors'; jump = null; open(); };
   $('jump').onclick = () => {
     jump = { garden: 'aerial', lawn: 'lawn', doorway: 'doors' }[scene];
     mode = 'model';
     open();
   };
+
+  // The room list and plan navigate the same stills. Remember the last
+  // room independently of the selected exterior and live camera.
+  for (const [i, id] of roomNames.entries()) {
+    picker.add(new Option(`${i + 1} / ${roomNames.length} · ${rooms[id][0]}`, id));
+  }
+  async function chooseRoom(id) {
+    const focus = root.activeElement;
+    room = id;
+    await display();
+    // A new image briefly hides the gallery while it decodes. Return focus
+    // for consecutive keyboard actions unless the user has moved elsewhere.
+    if (!root.activeElement && mode === 'interiors' && room === id && !host.hidden) {
+      focus?.focus({ preventScroll: true });
+    }
+  }
+  function stepRoom(direction) {
+    chooseRoom(roomNames[(roomNames.indexOf(room) + direction + roomNames.length) % roomNames.length]);
+  }
+  picker.onchange = () => chooseRoom(picker.value);
+  $('back-room').onclick = () => stepRoom(-1);
+  $('next-room').onclick = () => stepRoom(1);
+  $('plan-map').innerHTML = roomPlan;
+  const areas = dialog.querySelectorAll('[data-room]');
+  $('open-plan').onclick = () => {
+    for (const area of areas) area.setAttribute('aria-pressed', String(area.dataset.room === room));
+    dialog.showModal();
+  };
+  $('close-plan').onclick = () => dialog.close();
+  for (const area of areas) {
+    area.onclick = () => {
+      dialog.close();
+      chooseRoom(area.dataset.room);
+    };
+    area.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        area.onclick();
+      }
+    };
+  }
   model.addEventListener('modelerror', () => {
     viewer?.dispose();
     viewer = loading3D = null;
@@ -234,6 +293,10 @@ export function mount(host, api, activation) {
     zoom(scale * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .002)));
   }, { passive: false });
   frame.onkeydown = e => {
+    if (mode === 'interiors' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      stepRoom(e.key === 'ArrowRight' ? 1 : -1);
+    }
     if (e.key === '+' || e.key === '=') zoom(scale * 1.4);
     if (e.key === '-') zoom(scale / 1.4);
     if (e.key === 'Escape' || e.key === 'Home') zoom(1);

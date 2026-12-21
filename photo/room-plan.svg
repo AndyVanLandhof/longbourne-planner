@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 688 544" class="room-plan" role="group" aria-label="Option A room plan">
+  <style>
+    .room-plan { display:block; background:#faf9f4; user-select:none; -webkit-user-select:none }
+    .room-plan [data-room] { cursor:pointer; touch-action:manipulation; outline:none }
+    .room-plan .area { fill:var(--floor,#f1e9db) }
+    .room-plan .furniture { stroke:#988b78; stroke-width:1.35; fill:#e0d0b9; stroke-linejoin:round }
+    .room-plan .linen { fill:#fff9eb }
+    .room-plan .furniture, .room-plan .shell, .room-plan .caption { pointer-events:none }
+    .room-plan .caption { fill:#173f36; font:600 18px/1 system-ui,sans-serif; text-anchor:middle; letter-spacing:-.45px }
+    .room-plan .caption rect { fill:#fffef8; stroke:#879d8c; stroke-width:1.3; rx:8 }
+    .room-plan .caption path { fill:none; stroke:#467562; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8 }
+    .room-plan [data-room]:is([aria-pressed="true"],:focus-visible) .area { fill:#c3d9c5 }
+    .room-plan [data-room]:is([aria-pressed="true"],:focus-visible) .caption { fill:white }
+    .room-plan [data-room]:is([aria-pressed="true"],:focus-visible) .caption rect { fill:#173f36; stroke:#173f36 }
+    .room-plan [data-room]:is([aria-pressed="true"],:focus-visible) .caption path { stroke:white }
+    .room-plan [data-room]:focus-visible .caption rect { stroke:#c75821; stroke-width:4 }
+    @media (hover:hover) {
+      .room-plan [data-room]:hover .area { fill:#cfdfcb }
+      .room-plan [data-room]:hover:not(:focus-visible) .caption rect { stroke:#173f36; stroke-width:2.4 }
+    }
+  </style>
+  <rect width="688" height="544" fill="#faf9f4"/>
+
+  <!-- The arch and the loggia face the garden. North is to the right on this plan. -->
+  <g role="button" tabindex="0" aria-label="Study by the arched doors" data-room="study">
+    <path class="area" d="M346 25H552V105H346Z"/>
+    <g class="furniture">
+      <rect x="430" y="34" width="41" height="20" rx="1.5"/>
+      <rect class="linen" x="443" y="40" width="15" height="10" rx="1"/>
+      <path d="M444 48h13"/>
+      <rect class="linen" x="443" y="62" width="15" height="15" rx="4"/>
+      <rect x="441" y="74" width="19" height="4" rx="2"/>
+      <rect x="374" y="61" width="54" height="24" rx="3"/>
+      <rect class="linen" x="379" y="67" width="44" height="18" rx="2"/>
+      <path d="M394 67v18m14-18v18"/>
+    </g>
+    <g class="caption" transform="translate(504 80)">
+      <rect x="-42" y="-17" width="84" height="34"/>
+      <text x="-9" y="6">Study</text>
+      <path d="M21 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Sitting area" data-room="sitting">
+    <path class="area" d="M346 105H552V254H346Z"/>
+    <g class="furniture">
+      <rect x="442" y="118" width="24" height="56" rx="3"/>
+      <rect class="linen" x="448" y="123" width="18" height="46" rx="2"/>
+      <path d="M448 138h18m-18 16h18"/>
+      <rect x="510" y="118" width="24" height="56" rx="3"/>
+      <rect class="linen" x="510" y="123" width="18" height="46" rx="2"/>
+      <path d="M510 138h18m-18 16h18"/>
+      <rect x="479" y="131" width="17" height="30" rx="8.5"/>
+      <rect x="395" y="199" width="157" height="9"/>
+      <path d="M408 199v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9m13-9v9"/>
+    </g>
+    <g class="caption" transform="translate(393 146)">
+      <rect x="-45" y="-17" width="90" height="34"/>
+      <text x="-8" y="6">Sitting</text>
+      <path d="M25 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Covered loggia outside" data-room="loggia" style="--floor:#e5eadf">
+    <path class="area" d="M28 259V63H342V259Z"/>
+    <g class="furniture" style="stroke:#7d9079;fill:none">
+      <path d="M28 259V63H342" stroke-dasharray="5 4"/>
+      <path d="M28 102H342M28 142H342M28 181H342M28 220H342M65 63v39m78-39v39m78-39v39m78-39v39M104 102v40m78-40v40m78-40v40M65 142v39m78-39v39m78-39v39m78-39v39M104 181v39m78-39v39m78-39v39M65 220v39m78-39v39m78-39v39m78-39v39" opacity=".19"/>
+      <path d="M36 137h11v11H36ZM129 137h11v11h-11ZM227 137h11v11h-11ZM316 137h11v11h-11Z" fill="#53665c" stroke="none"/>
+    </g>
+    <g class="caption" transform="translate(184 191)">
+      <rect x="-46" y="-17" width="92" height="34"/>
+      <text x="-9" y="6">Loggia</text>
+      <path d="M25 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <path d="M407 333H497V476H461V520H417V476H407Z" fill="#f2ecdf"/>
+  <g role="button" tabindex="0" aria-label="Glazed link and basement stair" data-room="link" style="--floor:#f2ecdf">
+    <path class="area" d="M28 259H342V254H497V333H220V375H73V333H28Z"/>
+    <g class="furniture">
+      <rect x="104" y="333" width="116" height="42" class="linen"/>
+      <rect x="104" y="333" width="116" height="13"/>
+      <path d="M111 346v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29m7-29v29"/>
+      <path d="M118 360H206m-7-6 7 6-7 6" fill="none" stroke="#655f4f" stroke-width="1.8"/>
+      <rect x="467" y="271" width="24" height="31" rx="2" class="linen"/>
+      <circle cx="479" cy="286" r="10"/><circle cx="479" cy="286" r="5" class="linen"/>
+    </g>
+    <g class="caption" transform="translate(184 295)">
+      <rect x="-37" y="-17" width="74" height="34"/>
+      <text x="-9" y="6">Link</text>
+      <path d="M16 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Golf simulator" data-room="golf" style="--floor:#e7eddd">
+    <path class="area" d="M220 333H407V476H220Z"/>
+    <g class="furniture">
+      <rect x="224" y="393" width="24" height="56" rx="3"/>
+      <rect class="linen" x="230" y="398" width="18" height="46" rx="2"/>
+      <path d="M230 413h18m-18 16h18"/>
+      <rect x="312" y="386" width="38" height="38" rx="1" fill="#b5cf9b" stroke="#859c74"/>
+      <circle cx="331" cy="405" r="2" fill="white" stroke="#859c74"/>
+      <path d="M398 354h9v99h-9z" fill="#decba6"/>
+      <path d="M397 354v99" stroke="#495f4e" stroke-width="2.5"/>
+      <rect x="267" y="466" width="31" height="10" rx="1"/>
+      <circle cx="273" cy="471" r="3.5"/><circle cx="282" cy="471" r="3.5"/><circle cx="291" cy="471" r="3.5"/>
+    </g>
+    <g class="caption" transform="translate(316 361)">
+      <rect x="-38" y="-17" width="76" height="34"/>
+      <text x="-9" y="6">Golf</text>
+      <path d="M18 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Shower and WC" data-room="shower" style="--floor:#dce7e4">
+    <path class="area" d="M497 254H604V295H497Z"/>
+    <g class="caption" transform="translate(550 275)">
+      <rect x="-49" y="-16" width="98" height="32"/>
+      <text x="-9" y="6">Shower</text>
+      <path d="M29 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Spa and infinity pool" data-room="spa" style="--floor:#f2e7d6">
+    <path class="area" d="M604 254H666V436H497V295H604Z"/>
+    <g class="furniture">
+      <rect x="610" y="302" width="56" height="126" fill="#c8e1df" stroke="#79a5a5"/>
+      <path d="M610 409h56m-56 6h56m-56 6h56" fill="none" stroke="#92bbba"/>
+      <path d="M666 302v126" stroke="#3f8b8c" stroke-width="2"/>
+      <g class="linen">
+        <rect x="515" y="303" width="50" height="17" rx="3"/>
+        <rect x="515" y="328" width="50" height="17" rx="3"/>
+        <rect x="515" y="353" width="50" height="17" rx="3"/>
+        <rect x="515" y="378" width="50" height="17" rx="3"/>
+        <path d="M552 303v17m0 8v17m0 8v17m0 8v17"/>
+      </g>
+      <g fill="#c1d0b2" stroke="#769073">
+        <path d="M621 277q-16 3-12-9 10-2 12 9-3-14 7-13 6 8-7 13 17-4 12 7-7 5-12-7 4 13-7 12-5-9 7-12Z"/>
+        <path d="M649 272q-15 5-12-7 10-2 12 7-3-14 7-13 6 8-7 13 17-4 12 7-7 5-12-7 4 13-7 12-5-9 7-12Z"/>
+      </g>
+    </g>
+    <g class="caption" transform="translate(547 416)">
+      <rect x="-35" y="-16" width="70" height="32"/>
+      <text x="-9" y="6">Spa</text>
+      <path d="M15 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+  <g role="button" tabindex="0" aria-label="Kitchenette" data-room="kitchenette">
+    <path class="area" d="M497 436H666V476H497Z"/>
+    <g class="furniture">
+      <rect x="538" y="458" width="108" height="18"/>
+      <path d="M556 458v18m45-18v18"/>
+      <rect x="622" y="462" width="18" height="10" rx="1.5" fill="#c8e1df"/>
+    </g>
+    <g class="caption" transform="translate(587 454)">
+      <rect x="-68" y="-16" width="136" height="32"/>
+      <text x="-9" y="6">Kitchenette</text>
+      <path d="M48 4l9-9m-9 0h9v9"/>
+    </g>
+  </g>
+
+  <!-- Structure and glass are visual only, so each floor remains a single target. -->
+  <g class="shell" aria-hidden="true" fill="none" stroke="#34473f" stroke-linejoin="miter">
+    <path stroke-width="8" d="M24 259v85h49v35h143v101h197v44h52v-44h205V250H556V21H342v238Z"/>
+    <path stroke-width="2" d="M77 262v81M346 254h15m23 0h113m-102 0v-8m0-22v-16M220 375v-42h14m23 0h150v143M497 254v174m0 26v22M497 295h107v-41"/>
+    <g stroke="#546b61" stroke-width="1.1">
+      <path d="M361 254v-22a22 22 0 0 1 22 22M395 224h22a22 22 0 0 1-22 22M257 333v21a21 21 0 0 1-21-21"/>
+      <path d="M497 428h13q0 13-13 13 13 0 13 13h-13"/>
+    </g>
+    <g fill="#b4d8d5" stroke="#4f7168" stroke-width="1.3">
+      <path d="M372 17h20v8h-20ZM506 17h20v8h-20ZM338 71h8v27h-8ZM552 130h8v51h-8ZM20 280h8v22h-8Z"/>
+      <path d="M28 256H342v6H28ZM405 23H490v-5H405Z"/>
+      <path d="M632 250h33v8h-33ZM666 266h8v203h-8Z"/>
+      <path d="M54 256v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6m25-6v6M426 18v5m21-5v5m21-5v5M666 295h8m-8 29h8m-8 29h8m-8 29h8m-8 29h8m-8 29h8"/>
+    </g>
+    <g transform="translate(621 79)">
+      <circle r="24" stroke="#bdc6b8" stroke-width="1.3"/>
+      <path d="M-13-6 17 0-13 6-8 0Z" fill="#34473f"/>
+      <text x="31" y="6" font-family="system-ui,sans-serif" font-size="16" fill="#34473f" stroke="none">N</text>
+    </g>
+  </g>
+</svg>

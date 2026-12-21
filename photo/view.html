@@ -12,12 +12,13 @@
     <div class="switch" role="group" aria-label="Presentation">
       <button id="explore" aria-pressed="true" title="Architect’s pool scheme from August 2025 with proposed finishes">Live 3D</button>
       <button id="still" aria-pressed="false">Spring views</button>
+      <button id="interiors" aria-pressed="false">Interiors</button>
     </div>
     <button id="expand" class="icon" title="Full screen" aria-label="Full screen">
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 6V1H6M12 1H17V6M1 12V17H6M12 17H17V12"></path></svg>
     </button>
   </header>
-  <section id="gallery" hidden aria-label="Spring illustrations">
+  <section id="gallery" hidden aria-label="Illustrations">
     <div id="frame" tabindex="0" aria-label="Use plus and minus to zoom. Drag to pan.">
       <img id="scene" draggable="false" alt="">
       <div class="float zoom">
@@ -27,14 +28,31 @@
       </div>
     </div>
     <footer>
-      <div class="caption" aria-live="polite"><strong id="caption"></strong><small>AI illustration · Proposed finishes and planting</small></div>
+      <div class="caption" aria-live="polite"><strong id="caption"></strong><small id="credit"></small></div>
       <button id="jump">Explore this view in 3D <span aria-hidden="true">→</span></button>
-      <nav aria-label="Spring illustrations">
+      <nav id="spring-nav" aria-label="Spring illustrations">
         <button data-scene="garden" aria-pressed="true">Aerial</button>
         <button data-scene="lawn" aria-pressed="false">West lawn</button>
         <button data-scene="doorway" aria-pressed="false">Door detail</button>
       </nav>
+      <button id="open-plan" hidden aria-haspopup="dialog">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 2h16v16H2zM2 9h7V2m0 7v3m0 3v3m5-8h4"/></svg>
+        Room plan
+      </button>
+      <nav id="room-nav" hidden aria-label="Option A room views" class="switch">
+        <button id="back-room" class="icon" aria-label="Previous view">‹</button>
+        <select id="room-picker" aria-label="Choose a room"></select>
+        <button id="next-room" class="icon" aria-label="Next view">›</button>
+      </nav>
     </footer>
+    <dialog id="room-dialog" aria-labelledby="plan-title">
+      <div class="plan-head">
+        <h3 id="plan-title">Option A <span>· Ground floor</span></h3>
+        <button class="icon" id="close-plan" aria-label="Close plan">×</button>
+      </div>
+      <p>Choose a room to see the proposed interior.</p>
+      <div id="plan-map"></div>
+    </dialog>
   </section>
   <section id="model" hidden aria-label="Architect’s property model">
     <div id="model-stage">

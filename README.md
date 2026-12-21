@@ -56,7 +56,16 @@ The landscape is illustrative. The west field falls about 10° beyond the garden
 
 **Spring views** shows three AI illustrations based on views rendered from the August 2025 BIMx model. The west gable spans 9.32 m and the ridge reaches 7.283 m. The three-bay loggia spans 12.054 m and starts 4.701 m behind the gable. In these illustrations the loggia matches the red brick of the house and the barn retains its flint panels. Use the model for measurements. **Explore this view in 3D** opens the corresponding camera in the model. The ambient lighting in Live 3D uses Poly Haven's [Immenstadter Horn](https://polyhaven.com/a/immenstadter_horn) HDR panorama (CC0).
 
-The repository only holds AES-GCM encrypted copies of the illustrations and packed model. For a replacement export, run `node scripts/pack-photo.mjs original.bimx model.glb garden.webp lawn.webp doorway.webp` with files outside the checkout. The GLB must have embedded textures and retain the BIMx element extras and scene coordinates. Keep the original files and keys out of Git. The model requires a current browser with WebGL 2 and gzip DecompressionStream support.
+**Interiors** follows the owners’ Option A screenshots. Choose **Room plan** to select an area, or use the room menu and arrows. The eight fixed illustrations show the sitting room and study, glazed link and stair, ground-floor golf simulator, spa pool, kitchenette, shower and WC, and covered loggia. Both spa angles show a recessed pool with an infinity edge along the glazing. These are design proposals. Changes in the editor and Live 3D do not affect them.
+
+Bookmark individual views with the ordinary signed-in URL, e.g. `/#photo/spa`, `/#photo/kitchenette` or `/#photo/lawn`. These open the requested image without loading the 3D model. The model requires a current browser with WebGL 2 and gzip DecompressionStream support.
+
+### Replacing images
+
+The repository holds AES-GCM encrypted copies of the illustrations and packed model. Keep original files and keys outside the checkout. Name each WebP after its entry in `photo/scenes.js`.
+
+- To replace selected images using the installed model’s original BIMx file, run `node scripts/pack-photo.mjs /path/original.bimx --views /path/spa.webp /path/kitchenette.webp`.
+- To install a new export, supply every image with `node scripts/pack-photo.mjs /path/original.bimx /path/model.glb /path/garden.webp /path/lawn.webp /path/doorway.webp /path/rooms/*.webp`. The GLB must have embedded textures and retain the BIMx element extras and scene coordinates.
 
 ## Data
 

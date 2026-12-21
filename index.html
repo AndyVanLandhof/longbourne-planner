@@ -395,6 +395,7 @@ kbd{font-family:var(--f-num);font-size:10.5px;border:1px solid var(--rule);borde
 const $=s=>document.querySelector(s);
 const svg=$('#cv'), world=$('#world'), stage=$('#stage'), insp=$('#insp');
 const photo=$('#photo');
+const photoRoute=()=>/^#photo(?:\/[a-z-]+)?$/.test(location.hash);
 // Take the private activation fragment out of the address bar before sign-in.
 let activation=location.hash.match(/^#photo=([\w-]{43})$/)?.[1];
 if(activation)history.replaceState(null,'','#photo');
@@ -1302,7 +1303,7 @@ async function showPhoto(){
 }
 async function setView(v){const on=v==='3d',isPhoto=v==='photo';V3.on=on;stage.dataset.view=v;document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
   photo.hidden=!isPhoto;$('.app').classList.toggle('show-photo',isPhoto);
-  if(isPhoto||location.hash==='#photo')history.replaceState(null,'',location.pathname+location.search+(isPhoto?'#photo':''));
+  if(isPhoto!==photoRoute())history.replaceState(null,'',location.pathname+location.search+(isPhoto?'#photo':''));
   if(!on&&V3.ready&&V3.walk)setWalk(false);
   if(isPhoto){flushSave();$('#designs').hidden=true;return showPhoto()}
   if(fitPending)fit();
@@ -1358,7 +1359,7 @@ async function pull(initial){let data;try{data=await api('/api/data')}catch(e){i
   const remote=(data.designs||[]).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const mine=curDoc();designs=remote;
   if(initial){const want=ls.get('lbph-cur');const pick=designs.find(d=>d.id===want)||designs[0];if(pick)openDesign(pick.id);else{renderDesignBar();openDesigns()}
-    if(location.hash==='#photo')setView('photo')}
+    if(photoRoute())setView('photo')}
   else if(cur){const r=designs.find(d=>d.id===cur);
     if(!r){if(mine){designs.unshift(mine)}}
     else if(mine&&(dirty||saving||drag)){designs[designs.indexOf(r)]=mine}

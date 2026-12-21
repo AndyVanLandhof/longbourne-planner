@@ -3,23 +3,28 @@ import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { basename } from 'node:path';
+import { rooms, scenes } from '../photo/scenes.js';
 
 const [bimx, glb, ...images] = process.argv.slice(2);
 const viewsOnly = glb === '--views';
 if (!glb || (viewsOnly ? !images.length : images.length < 3))
   throw Error('Expected original.bimx model.glb garden.webp lawn.webp doorway.webp [rooms…] or original.bimx --views file.webp …');
 const assets = new Map();
+const views = new Set([...Object.keys(scenes), ...Object.keys(rooms)]);
 if (!viewsOnly) assets.set('model', glb);
 for (const [i, path] of images.entries()) {
   const name = (!viewsOnly && ['garden', 'lawn', 'doorway'][i]) || basename(path, '.webp');
-  if (!/^[a-z][a-z0-9-]*$/.test(name) || name === 'model' || assets.has(name))
+  if (!views.has(name) || assets.has(name))
     throw Error('Invalid or duplicate view name: ' + name);
   assets.set(name, path);
 }
 const key = createHash('sha256').update('Longbourne photo v1\0').update(await readFile(bimx)).digest();
 const verifier = createHash('sha256').update(key).digest('hex');
-if (viewsOnly && verifier !== (await import('../photo/verifier.js')).verifier)
-  throw Error('Choose the same BIMx export as the installed model.');
+if (verifier !== (await import('../photo/verifier.js')).verifier) {
+  if (viewsOnly) throw Error('Choose the same BIMx export as the installed model.');
+  const missing = [...views].filter(name => !assets.has(name));
+  if (missing.length) throw Error('A new BIMx export needs all images. Missing: ' + missing.join(', '));
+}
 await mkdir('photo/assets', { recursive: true });
 for (const [name, path] of assets) {
   const bytes = await readFile(path);
