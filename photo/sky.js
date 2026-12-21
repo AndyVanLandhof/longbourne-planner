@@ -18,7 +18,7 @@ export function springSky() {
 
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { grain: { value: noise }, enhanced: { value: false } },
+    uniforms: { panorama: { value: null }, ultra: { value: false }, grain: { value: noise }, enhanced: { value: false } },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -29,7 +29,7 @@ export function springSky() {
     fragmentShader: `
       varying vec3 direction;
       uniform sampler2D grain;
-      uniform bool enhanced;
+      uniform bool enhanced, ultra; uniform sampler2D panorama;
       // Project onto a high cloud deck. Two broad samples shear the smaller
       // cloudlets into banks. The displaced taps face the afternoon sun, so
       // exposed edges light up and dense clusters have cooler undersides.
@@ -70,7 +70,19 @@ export function springSky() {
         float h = max(0., ray.y);
         float sun = max(0., dot(ray, normalize(enhanced ? vec3(-29., 36., -41.) : vec3(-29., 41., -36.))));
         vec3 sky;
-        if (enhanced) {
+        if (ultra) {
+          // Only use the clear upper cap of the lighting panorama. Its
+          // alpine horizon must never replace the site's own terrain.
+          vec2 uv = vec2(fract(.5 + atan(ray.z, ray.x) / 6.283185 + .18),
+            .78 + .22 * asin(min(1., h)) / 1.570796);
+          vec3 daylight = texture2D(panorama, uv).rgb;
+          sun = max(0., dot(ray, normalize(vec3(-44., 33., -36.))));
+          vec2 p = ray.xz * 3.8 / (h + .25);
+          float veil = clouds(p + 1.4 * clouds(.65 * p));
+          vec3 blue = mix(vec3(.048,.225,.57), daylight * vec3(.47,.80,1.18), .32);
+          sky = mix(blue, vec3(1.3,1.38,1.54), smoothstep(.47,.78,veil));
+          sky = mix(vec3(.89,1.,1.21), sky, 1. - exp(-10. * h));
+        } else if (enhanced) {
           sky = spring(ray, h);
         } else {
           vec3 horizon = vec3(.72, .83, .91);
@@ -91,5 +103,9 @@ export function springSky() {
   dome.frustumCulled = false
   dome.renderOrder = 1000
   dome.userData.setEnhanced = enabled => { material.uniforms.enhanced.value = enabled }
+  dome.userData.setUltra = sky => {
+    material.uniforms.panorama.value = sky
+    material.uniforms.ultra.value = !!sky
+  }
   return dome
 }

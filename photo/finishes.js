@@ -395,6 +395,7 @@ export function finishes(model) {
   // Project weathering in world metres, so it wraps around corners and
   // runs across joints. Reuse the sky's seamless noise sampler.
   function weathering(noise) {
+    const ultra = { value: false }
     const enabled = { value: false }
     for (const name of ['gable', 'flint', 'loggia', 'arch', 'brick', 'paving', 'tiles', 'barn tiles']) {
       const material = surfaces.get(name)
@@ -405,8 +406,9 @@ export function finishes(model) {
       material.onBeforeCompile = (shader, renderer) => {
         compile.call(material, shader, renderer)
         shader.uniforms.weathered = enabled
+        shader.uniforms.ultraFinish = ultra
         shader.uniforms.patina = { value: noise }
-        shader.fragmentShader = 'uniform bool weathered; uniform sampler2D patina;\n' +
+        shader.fragmentShader = 'uniform bool weathered, ultraFinish; uniform sampler2D patina;\n' +
           shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
           if (weathered) {
@@ -417,11 +419,21 @@ export function finishes(model) {
             float fleck = texture2D(patina, at * 45.).r;
             float mineral = .29 * (patinaBase - .5) + .23 * (stain - .5) + .17 * (fleck - .5);
             float base = (1. - smoothstep(-.13, .41, p.y)) * (1. - abs((normalize(vNormal) * mat3(viewMatrix)).y));
+            if (ultraFinish) {
+              vec3 albedo = diffuseColor.rgb;
+              float grey = dot(albedo, vec3(.27,.61,.12));
+              diffuseColor.rgb = mix(albedo, vec3(grey), .24);
+              float rain = texture2D(patina, at * vec2(6.,.53)).r;
+              mineral += .19 * (rain - .5) - .23 * base;
+            }
             diffuseColor.rgb *= vec3(.92, .97, 1.) * (1. + mineral - .2 * base);
           }`)
       }
     }
-    return value => { enabled.value = value }
+    return (value, detailed) => {
+      enabled.value = value
+      ultra.value = detailed
+    }
   }
 
   // Keep each material instance so the original occlusion shader, picking

@@ -44,7 +44,7 @@ function afternoon(scene, renderer, sky) {
   scene.add(ambient, sun.target, sun, fill)
   return {
     sun,
-    setEnhanced(enabled) {
+    setEnhanced(enabled, ultra) {
       // A lower, warmer sun on the west elevation, with cooler skylight
       // and less light coming through the building from the east.
       sun.color.setHex(enabled ? 0xffe6c2 : 0xffedcf)
@@ -54,6 +54,19 @@ function afternoon(scene, renderer, sky) {
       sun.shadow.normalBias = (enabled ? 62 : 80) / resolution
       fill.intensity = enabled ? .38 : .85
       if (sky) scene.environmentIntensity = enabled ? .53 : .46
+      ambient.intensity = ultra ? .32 : sky ? .55 : 1.03
+      ambient.color.setHex(ultra ? 0xb9d5ff : 0xe6f1ff)
+      if (ultra) {
+        // Raking afternoon light reveals the depth of the bays and eaves.
+        sun.position.set(-59, 33, -36)
+        sun.color.setHex(0xffe5c6)
+        sun.intensity = 4.35
+        sun.shadow.normalBias = 37 / resolution
+        fill.intensity = .12
+        if (sky) scene.environmentIntensity = .43
+      }
+      renderer.toneMapping = ultra ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping
+      renderer.toneMappingExposure = ultra ? 1.09 : 1.09
       renderer.shadowMap.needsUpdate = true
     }
   }
@@ -130,7 +143,7 @@ export async function createModel(root, bytes) {
         if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
       }
       fog.near = Math.max(75, camera.position.y * 1.4)
-      fog.far = fog.near + (enhanced ? 2380 : 1645)
+      fog.far = fog.near + (quality.value === 'ultra' ? 1910 : enhanced ? 2380 : 1645)
       renderer.render(scene, camera)
       if (!pending && quality.value === 'ultra' && camera.isPerspectiveCamera && !clip.checked) {
         idle = setTimeout(() => refine(camera), 360)
@@ -237,15 +250,12 @@ export async function createModel(root, bytes) {
         trackResources(roofs.group)
       }
       for (const texture of palette.setMasonry(enabled)) textures.add(texture)
-      setWeathering(enabled)
       timber.set(wood, enabled)
       roofs.set(enabled)
       borders.visible = loggia.visible = enabled
       borders.userData.setEnhanced(enabled)
       garden.userData.setFoliage(enabled)
       dome.userData.setEnhanced(enabled)
-      lighting.setEnhanced(enabled)
-      reflections.setEnhanced(enabled)
       if (enabled) {
         trackResources(model)
         trackResources(garden)
@@ -253,6 +263,12 @@ export async function createModel(root, bytes) {
       surroundings()
       resize()
     }
+    const ultra = quality.value === 'ultra'
+    lighting.setEnhanced(enabled, ultra)
+    setWeathering(enabled, ultra)
+    reflections.setEnhanced(enabled, ultra)
+    borders?.userData.setUltra(ultra)
+    dome.userData.setUltra(ultra ? sky : null)
     schedule()
   }
 

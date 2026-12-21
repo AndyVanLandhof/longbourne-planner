@@ -60,7 +60,7 @@ function lawnDetail(group, land, random) {
   noise.minFilter = THREE.LinearMipmapLinearFilter
   noise.generateMipmaps = true
   noise.needsUpdate = true
-  const enabled = { value: false }
+  const enabled = { value: false }, ultra = { value: false }
   // Keep the original field map and colouring beyond the garden. Reuse
   // the renderer's resource tracking for the extra noise sampler.
   const material = land.material
@@ -69,14 +69,24 @@ function lawnDetail(group, land, random) {
   material.onBeforeCompile = shader => {
     field(shader)
     shader.uniforms.springGarden = enabled
+    shader.uniforms.ultraGarden = ultra
     shader.uniforms.lawnNoise = { value: noise }
-    shader.fragmentShader = lawn + 'uniform bool springGarden;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = lawn + 'uniform bool springGarden, ultraGarden;\n' + shader.fragmentShader.replace(
       '#include <alphamap_fragment>', `
         #include <alphamap_fragment>
         if (springGarden) {
           vec2 margin = abs(site - vec2(-20., -35.));
           float mask = 1. - smoothstep(.69, 1., max(margin.x / 42., margin.y / 33.));
-          diffuseColor.rgb *= mix(vec3(1.), 1.78 * lawnColour(site), mask);
+          if (ultraGarden) {
+            // Alternating roller passes on the formal lawn, fading to
+            // rough pasture at its edge. Preserve the underlying turf grain.
+            float pass = sin(2.35 * site.x + .09 * sin(.36 * site.y) + .12 * mottling(site));
+            float rolled = .15 * smoothstep(-.28,.28,pass) + .04 * pass;
+            float fleck = mottling(site * vec2(18., 35.));
+            float light = .99 + rolled + .22 * fleck + .14 * mottling(.28 * site);
+            vec3 turf = mix(diffuseColor.rgb * vec3(.84,1.24,1.09), vec3(.138,.217,.061), .54);
+            diffuseColor.rgb = mix(diffuseColor.rgb, turf * light, mask);
+          } else diffuseColor.rgb *= mix(vec3(1.), 1.78 * lawnColour(site), mask);
         }
       `)
   }
@@ -129,6 +139,11 @@ function lawnDetail(group, land, random) {
     }
   }
   grass.count = n
+  // Keep the short, rolled turf free of the taller meadow clumps.
+  group.userData.setUltra = active => {
+    ultra.value = active
+    grass.visible = !active
+  }
   grass.receiveShadow = true
   group.add(grass)
 }

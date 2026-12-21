@@ -36,7 +36,7 @@ The **Quality** menu beside the viewpoint keeps the same camera, finish and mode
 
 - **Standard** keeps the original rendering and is the default for touch devices and less powerful computers.
 - **High** adds spring lighting, more detailed planting, glazing, roof trim, weathered masonry and furnishings under the loggia. This is the usual desktop setting.
-- **Ultra** uses High while moving. Stop for a moment to see eight samples of the view and the afternoon sun blended together, with extra contact shading. Moving again interrupts refinement. Plan, elevations and cuts stay single-pass. Ultra needs WebGL 2 with floating-point colour buffers. All rendering runs locally in the browser.
+- **Ultra** uses lower afternoon sunlight, a filmic tone curve, stronger window reflections, weathered finishes and a striped west lawn even while moving. Stop for a moment to see eight samples of the view and the afternoon sun blended together, with extra contact shading. Moving again interrupts refinement. Plan, elevations and cuts stay single-pass. Ultra needs WebGL 2 with floating-point colour buffers. All rendering runs locally in the browser.
 
 Choose **Barn & loggia** or **Barn doors** and switch between **Brick & flint** and **Wood Built** at the top of Live 3D. On narrow screens, use the finish menu. The timber option shows weathered brown horizontal featheredge boards and oak trim. In High and Ultra the loggia keeps the house brick with either barn finish. Standard retains the original timber or flint treatment on the loggia. You can change finishes from any camera position, including while walking. The choice stays local to the open viewer. The three Spring views are fixed illustrations.
 

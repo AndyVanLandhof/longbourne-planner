@@ -26,7 +26,7 @@ const reflection = `
   uniform vec3 probePosition;
   uniform bool landscapeVisible;
   uniform bool roomsVisible;
-  uniform bool enhancedGlass;
+  uniform bool enhancedGlass, ultraGlass;
 
   vec3 outside(vec3 ray, vec3 surface) {
     if (!landscapeVisible) {
@@ -54,6 +54,10 @@ const reflection = `
       float sky = smoothstep(.24, .82, colour.b) * smoothstep(-.07, .04, r.y);
       vec3 land = colour * vec3(1.82, 1.55, 1.18);
       vec3 clouds = colour * vec3(.59, .64, .72);
+      if (ultraGlass) {
+        land *= vec3(.42,.58,.68);
+        clouds *= vec3(1.23,1.35,1.42);
+      }
       return mix(land, clouds, sky);
     }
     vec3 reflection = textureCube(grounds, sampleRay).rgb;
@@ -85,7 +89,7 @@ const glass = `
       float shine = clamp(dot(mirror, directionalLights[0].direction * mat3(viewMatrix)), 0., 1.);
       daylight += vec3(1., .86, .61) * (.42 * pow(shine, 32.) + 6. * pow(shine, 720.));
     #endif
-    fresnel = mix(.23, .95, grazing);
+    fresnel = mix(ultraGlass ? .39 : .23, .95, grazing);
   }
   #ifdef THROUGH_GLASS
     // Leave the real barn interior and sight lines through its steel doors
@@ -96,7 +100,7 @@ const glass = `
       // Keep sightlines through the steel doors when walking inside.
       // Outside, the reflection is strongest towards the glazed arch.
       float outsideView = smoothstep(-.1, .4, dot(N, surface - vec3(.9, 1.6, 0.)));
-      float sheen = mix(.29, .55 + .1 * smoothstep(.05, .28, mirror.y), outsideView);
+      float sheen = mix(.29, (ultraGlass ? .72 : .55) + .1 * smoothstep(.05, .28, mirror.y), outsideView);
       diffuseColor.a = mix(sheen, .94, grazing);
       outgoingLight = daylight * mix(.54, .97, grazing) + vec3(.015, .01, .004);
     }
@@ -123,7 +127,7 @@ export function addReflections(model, scene, renderer) {
   const uniforms = {
     grounds: { value: probe.texture }, probePosition: { value: origin },
     roomsVisible: { value: true }, landscapeVisible: { value: true },
-    enhancedGlass: { value: false }
+    enhancedGlass: { value: false }, ultraGlass: { value: false }
   }
   const panes = new Set()
   model.traverse(node => {
@@ -144,7 +148,10 @@ export function addReflections(model, scene, renderer) {
     }
   }
   return {
-    setEnhanced(enabled) { uniforms.enhancedGlass.value = enabled },
+    setEnhanced(enabled, ultra) {
+      uniforms.enhancedGlass.value = enabled
+      uniforms.ultraGlass.value = ultra
+    },
     show(landscape, rooms) {
       uniforms.landscapeVisible.value = landscape
       uniforms.roomsVisible.value = rooms
