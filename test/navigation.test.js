@@ -42,8 +42,11 @@ test('the trackpad and keypad turn in place and arrows walk at eye height', t =>
   const camera = nav.camera, origin = camera.position.clone()
   assert.equal(origin.y, 1.65)
   const yaw = camera.rotation.y, pitch = camera.rotation.x
-  root.querySelector('#canvas').wheel({ deltaX: 230, deltaY: -180, deltaMode: 0, preventDefault() {} })
+  // With natural scrolling, swiping right on a Mac trackpad sends negative deltaX.
+  root.querySelector('#canvas').wheel({ deltaX: -230, deltaY: -180, deltaMode: 0, preventDefault() {} })
   assert.ok(camera.rotation.y < yaw && camera.rotation.x > pitch)
+  root.querySelector('#canvas').wheel({ deltaX: 230, deltaY: 180, deltaMode: 0, preventDefault() {} })
+  assert.ok(Math.abs(camera.rotation.y - yaw) < 1e-8 && Math.abs(camera.rotation.x - pitch) < 1e-8)
   const newYaw = camera.rotation.y
   tap('Numpad4')
   assert.ok(camera.rotation.y > newYaw)
@@ -60,5 +63,13 @@ test('the trackpad and keypad turn in place and arrows walk at eye height', t =>
     assert.ok(camera.position.clone().sub(before).dot(axis) > .1, code)
     assert.equal(camera.position.y, 1.65)
   }
+  nav.setView('downhill')
+  const drive = nav.camera.position
+  assert.equal(drive.y, walkingLevel(drive.x, drive.z) + 1.65)
+  assert.ok(nav.camera.getWorldDirection(new Vector3()).y < 0)
+  const atCourt = drive.y
+  tap('ArrowUp')
+  assert.ok(drive.y < atCourt)
+  assert.equal(drive.y, walkingLevel(drive.x, drive.z) + 1.65)
   nav.dispose()
 })

@@ -37,6 +37,17 @@ export function westEdge(x) {
   return -45 + .2 * min(60, max(-72, x))
 }
 
+// Estimated fall of 1 in 30, starting at the edge of the level forecourt.
+// The drive, entrance apron and lane share a plane through the junction.
+export const courtEdge = -49.3
+export function driveOffset(x) {
+  return min(0, max(-1.5, (x - courtEdge) / 30))
+}
+
+export function driveHeight(x) {
+  return -.15 + driveOffset(x)
+}
+
 export function level(x, z) {
   // Preserve the terrace, lower lawn and bank beside the imported slabs.
   // The steep return against the brick wall fans out into a soft bank
@@ -48,7 +59,11 @@ export function level(x, z) {
   const run = max(0, westEdge(x) - z)
   // Keep the west field at ten degrees. Round off into the valley beyond it.
   const drop = slope * (min(run, 130) + 38 * smooth(run, 130, 212))
-  const base = -.218 - 1.36 * lower * (1 - smooth(run, 80, 145)) + .64 * bank
+  // Grade the front lawn and verges with the drive, blending into the
+  // lower garden and then back into the fields beyond the lane.
+  const grade = driveOffset(x) * smooth(x, -180, -110) * smooth(z, -32, -4)
+    * (1 - smooth(z, 38, 95)) * (1 - lower)
+  const base = -.218 + grade - 1.36 * lower * (1 - smooth(run, 80, 145)) + .64 * bank
   const rise = min(22, .038 * max(0, x - 38) + .018 * max(0, z - 68))
   const [n, e] = bearing(x, z)
   const far = smooth(Math.hypot(x, z), 138, 500)
@@ -56,6 +71,14 @@ export function level(x, z) {
   const pasture = base + rise - drop + far * (rolls + drop * .63)
   const ridge = ridgeHeight + 5 * sin(e / 89) + 2 * sin(e / 29) - .09 * Math.max(0, n - crest(e))
   return pasture + hanger(n, e) * (ridge - pasture)
+}
+
+// The raised garden slabs in the architect's model sit above the soil.
+// The fence and camera must both stand on the finished turf.
+export function lawnLevel(x, z) {
+  if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 31.85) return .49
+  if (x >= -.31 && x < 16.19 && z >= (x >= 12.1 ? 7.626 : 11.626) && z <= 19.711) return .49
+  return level(x, z)
 }
 
 // Walk on the finished surfaces instead of the land beneath the buildings.
@@ -68,14 +91,14 @@ export function walkingLevel(x, z) {
   if (inHouse || inBarn || wing || link) return 0
   if (x >= -15.81 && x < -3.6 && z >= -5.78 && z < -.92) return -.02
 
-  const ground = level(x, z)
+  const ground = lawnLevel(x, z)
   if (abs(x + 35.38) < 1.8 && z < -15 && z > -17.4)
     return -.15 + (ground + .15) * smooth(-z, 15.1, 17.4)
   if (x >= -50.72 && x < -49.3 && z <= 1 && z > -3.5)
     return -.15 + (ground + .15) * smooth(-z, 1.25, 3.5)
-  if (x >= -49.3 && x <= -1.31 && z > -15 && z <= 26.13) return -.15
-  if (x >= -87 && x < -49.3 && abs(z - 14) <= 2.1) return -.15
+  if (x >= courtEdge && x <= -1.31 && z > -15 && z <= 26.13) return -.15
+  if (x >= -89 && x < courtEdge && abs(z - 14) <= 2.1) return driveHeight(x)
+  if (x >= -78.5 && x <= -77.3 && z >= 10.815 && z < 11.9) return driveHeight(x)
   if (x >= -23.69 && x < 16.19 && z >= -27.05 && z < -10.8) return -.15
-  if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 31.85) return .49
   return ground
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { driveHeight } from './terrain.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -8,7 +9,8 @@ export function addGates(group) {
   const entrance = new THREE.Group()
   entrance.name = 'Drive gates and wicket'
   entrance.userData.location = 'Entrance'
-  entrance.position.set(-78.5, -0.15, 0)
+  const gateX = -78.5
+  entrance.position.set(gateX, driveHeight(gateX), 0)
   entrance.rotation.y = -Math.PI / 2
   const batches = new Map()
   const finish = (name, roughness, metalness) => new THREE.MeshStandardMaterial({
@@ -202,11 +204,12 @@ export function addGates(group) {
   }
   for (const x of [12.055,15.945]) sensor(x,0.61,0.11)
 
-  // Both freestanding controls face the car lane.
-  placement.makeRotationY(-1.13).setPosition(16.07, 0, 3.3)
+  // Keep the freestanding controls upright at their own points on the slope.
+  const rise = z => driveHeight(gateX - z) - entrance.position.y
+  placement.makeRotationY(-1.13).setPosition(16.07, rise(3.3), 3.3)
   post(0, 1.545)
   keypad(0, 1.233, 0.103, true)
-  placement.makeRotationY(-Math.PI / 2).setPosition(16.07, 0, -3.3)
+  placement.makeRotationY(-Math.PI / 2).setPosition(16.07, rise(-3.3), -3.3)
   box(0, 0.337, 0, 0.082, 0.718, 0.086, paint, 0xf7f5ee, 0.034)
   sensor(0, 0.58, 0.056)
 

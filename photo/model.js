@@ -30,7 +30,8 @@ function afternoon(scene, renderer, sky) {
   sun.shadow.mapSize.set(resolution, resolution)
   sun.shadow.bias = -0.00024
   sun.shadow.normalBias = 80 / resolution
-  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 39, bottom: -39, near: 1, far: 130 })
+  // Extend the afternoon shadows across the south lawn to the drive gates.
+  Object.assign(sun.shadow.camera, { left: -42, right: 69, top: 39, bottom: -39, near: 1, far: 130 })
   sun.shadow.camera.updateProjectionMatrix()
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -198,6 +199,7 @@ export async function createModel(root, bytes) {
 
   function onPlace(mode, preset) {
     plan = preset === 'top'
+    garden.userData.fenceGuide.visible = preset === 'route'
     if (landscapeViews.has(preset)) planting.checked = true
     if ((mode === 'walk' || landscapeViews.has(preset)) && clip.checked) {
       clip.checked = false

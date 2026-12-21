@@ -1,5 +1,8 @@
 import * as THREE from 'three'
-import { level } from './terrain.js'
+import { Line2 } from 'three/addons/lines/Line2.js'
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import { lawnLevel } from './terrain.js'
 
 export const fenceHeight = 6 * .3048
 const repeat = .15 // one 150 mm bay
@@ -76,7 +79,32 @@ function stations(path) {
   return points
 }
 
-export function addDeerFence(group, path) {
+export function addDeerFence(group, paths) {
+  const wood = new THREE.MeshStandardMaterial({ map: timber(), roughness: .92 })
+  const material = new THREE.MeshLambertMaterial({
+    map: stockNet(), side: THREE.DoubleSide, transparent: true, depthWrite: false
+  })
+  material.forceSinglePass = true
+  // Only the north-up route view shows this guide. Each strip follows the
+  // same points as its physical fence, with no line joining the two runs.
+  const guide = new THREE.Group()
+  const yellow = new LineMaterial({
+    color: 0xffec1e, linewidth: 4, transparent: true, depthTest: false, depthWrite: false,
+    toneMapped: false, fog: false
+  })
+  for (const path of paths) {
+    addRun(group, path, wood, material)
+    const points = path.flatMap(([x, z]) => [x, lawnLevel(x, z) + fenceHeight, z])
+    const line = new Line2(new LineGeometry().setPositions(points), yellow)
+    line.renderOrder = 10
+    guide.add(line)
+  }
+  guide.visible = false
+  group.add(guide)
+  return guide
+}
+
+function addRun(group, path, wood, material) {
   const points = stations(path)
   if (points.length < 2) return
   const corners = points.filter((p, i) => {
@@ -91,7 +119,7 @@ export function addDeerFence(group, path) {
     while (i + 1 < points.length && d > points[i].d) i++
     const a = points[i - 1], b = points[i], t = (d - a.d) / (b.d - a.d)
     const x = a.x + t * (b.x - a.x), z = a.z + t * (b.z - a.z)
-    return new THREE.Vector3(x, level(x, z) + height, z)
+    return new THREE.Vector3(x, lawnLevel(x, z) + height, z)
   }
 
   const logs = []
@@ -112,7 +140,6 @@ export function addDeerFence(group, path) {
       [at(end - reach, -.08), at(end, 1.38), .05])
   }
 
-  const wood = new THREE.MeshStandardMaterial({ map: timber(), roughness: .92 })
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.08, 1, 12), wood, logs.length)
   const axis = new THREE.Vector3(0, 1, 0), transform = new THREE.Object3D()
   logs.forEach(([a, b, radius], index) => {
@@ -126,7 +153,7 @@ export function addDeerFence(group, path) {
     posts.setColorAt(index, new THREE.Color().setScalar(.86 + .14 * sin(index * 39)))
   })
   posts.name = 'Deer fence · 6 ft'
-  posts.userData.location = 'Estimated garden boundary'
+  posts.userData.location = 'Estimated field boundary'
   posts.castShadow = posts.receiveShadow = true
   group.add(posts)
 
@@ -165,12 +192,9 @@ export function addDeerFence(group, path) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const material = new THREE.MeshLambertMaterial({
-    map: stockNet(), side: THREE.DoubleSide, transparent: true, depthWrite: false
-  })
-  material.forceSinglePass = true
   const net = new THREE.Mesh(geometry, material)
   net.name = 'Graded deer netting'
+  net.userData.location = posts.userData.location
   net.receiveShadow = true
   group.add(net)
 }

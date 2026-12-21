@@ -1016,7 +1016,7 @@ function init3D(){T3=THREE;const host=$('#three');R3=new T3.WebGLRenderer({antia
   R3.domElement.addEventListener('pointercancel',()=>{down=null});
   R3.domElement.addEventListener('wheel',e=>{if(!V3.walk)return;e.preventDefault();
     const scale=.0025*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
-    look3D(e.deltaX*scale,e.deltaY*scale)},{passive:false});
+    look3D(-e.deltaX*scale,e.deltaY*scale)},{passive:false});
   const stopWalkInput=()=>{walkKeys.clear();down=null};
   window.addEventListener('blur',stopWalkInput);
   document.addEventListener('visibilitychange',stopWalkInput);

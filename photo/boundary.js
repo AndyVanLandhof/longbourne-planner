@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { level } from './terrain.js'
+import { driveOffset, level } from './terrain.js'
+import { fenceRuns } from './fence-route.js'
 import { addDeerFence } from './deer-fence.js'
 import { addGates } from './gates.js'
 
@@ -15,21 +16,10 @@ const curve = new THREE.SplineCurve([
 const divider = curve.getPoints(40).map(p => p.toArray())
 export const dividerHeight = 12 * .3048
 
-// An approximate garden perimeter traced from the overhead image. Keep
-// the farm track outside the wire, follow the foot of the copse, clear
-// the architect's northern garden and return within the roadside hedge.
-export const boundary = [
-  ...left, [-73, 2.5], [-69, -12], [-65.4, -30], [-62, -42],
-  [-56, -46], [-49, -48.3], [-25, -44.55], [-6, -41.5], [3, -37.5],
-  [9, -31.4], [14, -29.3], [27, -31], [39.5, -31], [40.3, -15],
-  [40.3, 32.9], [18.4, 32.9], [4.3, 33.2],
-  ...divider.slice(1).reverse(), ...roadside.slice(1).reverse(), ...right.slice().reverse()
-]
-
 // Sweep clipped hedge faces along the boundary, using the garden's foliage
 // swatch, then break up the edges with small leaf sprays.
 export function addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen }) {
-  addDeerFence(group, boundary)
+  group.userData.fenceGuide = addDeerFence(group, fenceRuns)
   addGates(group)
   const vertices = [], colours = [], uv = [], indices = []
   const section = [[-1, 0], [-.93, .91], [-.79, 1], [.79, 1], [.93, .91], [1, 0]]
@@ -85,11 +75,11 @@ export function addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen }
   hedgeMesh.userData.location = 'Front lawn'
   hedgeMesh.castShadow = hedgeMesh.receiveShadow = true
   group.add(hedgeMesh)
-  // Spring foliage on the small lawn trees and the willow by the drive.
+  // Spring foliage on the small front lawn trees.
   for (const [x, z, h] of [[-72.7, 20.8, 3.65], [-66.8, 20.48, 4.85], [-58, 21.87, 4.24],
-    [-54.6, 28.6, 5.8], [-76.7, 3.18, 9.64]]) tree(x, z, h)
+    [-54.6, 28.6, 5.8]]) tree(x, z, h)
   for (const x of [-74, -67, -60, -53]) {
     contact(x, level(x, 17.93), 17.93, 2.4)
-    evergreen(x, .34, 17.93, 1.58, 1.36, 0x475923)
+    evergreen(x, .34 + driveOffset(x), 17.93, 1.58, 1.36, 0x475923)
   }
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { level } from './terrain.js'
+import { courtEdge, driveOffset, level } from './terrain.js'
 import { addForecourt } from './forecourt.js'
 import { addBoundary } from './boundary.js'
+import { addWillow } from './willow.js'
 import { addLane } from './lane.js'
 import { countryside, fieldMaterial, fieldColour } from './countryside.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -100,7 +101,7 @@ function ground(model, fieldMap) {
     if (bounds.min.y < -2) lower.union(bounds)
   })
   const coords = (lo, hi) => {
-    const values = new Set([-24.1, -23.7, 5, 10])
+    const values = new Set([courtEdge, -24.1, -23.7, 5, 10])
     // Keep the terrain fine near buildings and road edges. Further out,
     // the mesh only has to carry the valley contours and distant crest.
     for (let i = 0; i <= 2600; i += i < 126 ? 2 : i < 290 ? 5 : i < 1100 ? 12 : 55) {
@@ -174,16 +175,17 @@ function terraces(group, model, random) {
   const byMaterial = new Map()
   // Batch the masonry, stone treads and ironwork in world space with
   // continuous coursing and a single draw per finish.
-  function block(material, x, z, width, depth, bottom, top, slope = 0) {
+  function block(material, x, z, width, depth, bottom, top, offset) {
     const geometry = new THREE.BoxGeometry(width, top - bottom, depth)
     geometry.translate(x, (bottom + top) / 2, z)
     const { position, normal, uv } = geometry.attributes
     const [u, v] = material === brick ? [2.7, 1.8] : material === stone ? [3.6, 2.4] : material === gravel ? [2.4, 1.6] : [1, 1]
     for (let i = 0; i < position.count; i++) {
       const px = position.getX(i), pz = position.getZ(i)
-      position.setY(i, position.getY(i) + (pz - z) * slope)
+      if (offset) position.setY(i, position.getY(i) + offset(px, pz - z))
       uv.setXY(i, (normal.getX(i) ? pz : px) / u, (normal.getY(i) ? pz : position.getY(i)) / v)
     }
+    if (offset) geometry.computeVertexNormals()
     if (!byMaterial.has(material)) byMaterial.set(material, [])
     byMaterial.get(material).push(geometry)
   }
@@ -196,12 +198,12 @@ function terraces(group, model, random) {
   block(gravel, -35.9, 12.03, 26.8, 15.82, -0.38, -0.15)
   block(stone, -35.9, 5.06, 26.8, 2.02, -0.17, -0.136)
   block(gravel, -25.31, 23.03, 48, 6.20, -0.39, -0.15)
-  block(gravel, -63.9, 14, 29.2, 3.68, -0.38, -0.15)
-  block(gravel, -77.9, 11.49, 1.2, 1.35, -0.38, -0.15)
-  for (const z of [12.03, 15.97]) block(stone, -63.9, z, 29.2, 0.26, -0.38, -0.13)
-  for (const z of [10, 18]) block(hedge, -49.65, z, 1.2, 3.7, -0.49, 1.42)
-  block(hedge, -49.65, 24, 1.2, 9, -0.47, 1.42)
-  block(hedge, -64.4, 6.1, 29.3, 1.16, -1.72, 1.15)
+  block(gravel, -63.9, 14, 29.2, 3.68, -0.38, -0.15, driveOffset)
+  block(gravel, -77.9, 11.49, 1.2, 1.35, -0.38, -0.15, driveOffset)
+  for (const z of [12.03, 15.97]) block(stone, -63.9, z, 29.2, 0.26, -0.38, -0.13, driveOffset)
+  for (const z of [10, 18]) block(hedge, -49.65, z, 1.2, 3.7, -0.49, 1.42, driveOffset)
+  block(hedge, -49.65, 24, 1.2, 9, -0.47, 1.42, driveOffset)
+  block(hedge, -64.4, 6.1, 29.3, 1.16, -1.72, 1.15, driveOffset)
   for (const x of [-44, -27]) block(soil, x, 4.66, 5.6, 1.18, -0.15, -0.111)
   // South wall, east return and west terrace overlooking the lawn.
   for (const [a, b] of [[-15.15, -1.25], [0.97, 6.71]]) {
@@ -236,7 +238,7 @@ function terraces(group, model, random) {
     block(metal, -50.68, z, 0.017, 0.017, base, 0.9 + Math.min(0, i * rise / 2))
   }
   block(metal, -50.68, landing + run * 3.6, 0.048, 7.2 * run, 0.877, 0.923)
-  block(metal, -50.68, landing - run * 3.55, 0.048, 7.1 * run, 0.877 - rise * 3.55, 0.923 - rise * 3.55, rise / run)
+  block(metal, -50.68, landing - run * 3.55, 0.048, 7.1 * run, 0.877 - rise * 3.55, 0.923 - rise * 3.55, (_, dz) => dz * rise / run)
   block(metal, -50.1, 0.83, 1.19, 0.048, 0.877, 0.923)
   for (let i = 1; i <= 8; i++) block(metal, -50.68 + i * 0.145, 0.83, 0.017, 0.017, -0.15, 0.90)
   for (const [material, parts] of byMaterial) {
@@ -304,7 +306,8 @@ export function createGarden(model) {
   const up = new THREE.Vector3(0, 1, 0)
   function contact(x, y, z, size, depth = size) {
     pos.position.set(x, y + 0.012, z)
-    pos.rotation.set(-PI / 2, 0, 0)
+    const grade = driveOffset(x + .5) - driveOffset(x - .5)
+    pos.rotation.set(-PI / 2, 0, z >= 10 ? Math.atan(grade) : 0, 'ZXY')
     pos.scale.set(size, depth, 1)
     shadow(white)
   }
@@ -356,7 +359,7 @@ export function createGarden(model) {
   }
   // Specimens within the grounds. Leave the west pasture open and
   // concentrate the woodland beyond the north edge of the garden.
-  for (const [x, z, h] of [[-55, -35, 12], [-59, -31, 9], [-74, -1, 9],
+  for (const [x, z, h] of [[-55, -35, 12], [-59, -31, 9],
     [-19, 28, 14], [-9, 41, 10], [-12, 52, 7]]) tree(x, z, h)
   tree(6, 17, 5, true)
 
@@ -440,10 +443,10 @@ export function createGarden(model) {
     contact(x, -0.11, 4.79, 2.17)
     evergreen(x, 0.32, 4.79, 1.64, 1.08, 0x455922)
   }
-  for (const z of [11.77, 16.23]) evergreen(-49.65, 0.79, z, 1.54, 2.38, 0x355121)
+  for (const z of [11.77, 16.23]) evergreen(-49.65, 0.79 + driveOffset(-49.65), z, 1.54, 2.38, 0x355121)
   for (const x of [-52, -56, -60, -64, -68, -72]) {
     contact(x, level(x, 10.12), 10.12, 2.7)
-    evergreen(x, 0.34, 10.12, 1.61, 1.38, x % 8 ? 0x656125 : 0x465923)
+    evergreen(x, 0.34 + driveOffset(x), 10.12, 1.61, 1.38, x % 8 ? 0x656125 : 0x465923)
   }
   for (const z of [-12.1, -9.5, -6.6, -4.46, 2.61]) {
     contact(-50.05, -1.57, z, 2.9)
@@ -459,11 +462,11 @@ export function createGarden(model) {
   for (let z = 8.54; z < 28; z += 0.26) {
     if (z > 11.77 && z < 16.16) continue
     for (const x of [-50.22, -49.08]) {
-      cloud(x, 1.36, z, 0.37, 0.28, new THREE.Color(0x415722).multiplyScalar(between(0.71, 1.16)))
+      cloud(x, 1.36 + driveOffset(x), z, 0.37, 0.28, new THREE.Color(0x415722).multiplyScalar(between(0.71, 1.16)))
     }
   }
   for (let x = -78; x < -49.55; x += 0.27) {
-    cloud(x, 1.05, 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
+    cloud(x, 1.05 + driveOffset(x), 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
   }
   const fieldMap = countryside({ tree, cloud, woods, branch })
   const land = ground(model, fieldMap)
@@ -471,6 +474,7 @@ export function createGarden(model) {
   group.add(land)
   addLane(group, level, tree, cloud)
   addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen })
+  addWillow(group, contact, cloud)
   addForecourt(group, contact)
   batches.forEach(draw => draw())
   return group

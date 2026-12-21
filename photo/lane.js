@@ -85,10 +85,10 @@ export function addLane(group, level, tree, cloud) {
     const dx = -tangent.z, dz = tangent.x
     const fade = 1 - THREE.MathUtils.smoothstep(Math.abs(x), 245, 335)
     const width = 1 + .041 * Math.sin(d * .23) + .01 * random()
-    // Gaps on the house side serve the field track, entrance and outbuilding.
+    // Leave gaps for the entrance and the outbuilding.
     const drive = x > -92 && x < -79.5
     const resurfaced = 1 - THREE.MathUtils.smoothstep(Math.abs(x + 86), 5, 14)
-    const opening = (x > -109 && x < -97) || drive || (x > -16 && x < -10)
+    const opening = drive || (x > -16 && x < -10)
     const start = positions.length / 3
     for (const [offset, height, tint] of section) {
       const w = width * offset

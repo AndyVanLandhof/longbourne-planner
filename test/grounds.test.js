@@ -3,8 +3,9 @@ import test from 'node:test'
 import { Group } from 'three'
 import { parking, terraceSeat } from '../photo/forecourt.js'
 import { cars } from '../photo/cars.js'
-import { bearing, level, walkingLevel } from '../photo/terrain.js'
-import { boundary, dividerHeight } from '../photo/boundary.js'
+import { bearing, lawnLevel, walkingLevel } from '../photo/terrain.js'
+import { fenceRuns, westRun, northRun } from '../photo/fence-route.js'
+import { dividerHeight } from '../photo/boundary.js'
 import { addDeerFence, fenceHeight } from '../photo/deer-fence.js'
 import { addGates } from '../photo/gates.js'
 
@@ -34,30 +35,42 @@ test('the seated poodle faces map west from the top terrace', () => {
   assert.equal(walkingLevel(x, z), -.15)
 })
 
-test('the gateposts terminate the fence on each side of the entrance', () => {
+test('the drive gates sit on the slope and both field runs leave the entrance clear', () => {
   const entry = addGates(new Group())
-  assert.equal(boundary[0][0], entry.position.x)
-  assert.equal(boundary.at(-1)[0], entry.position.x)
-  assert.ok(boundary[0][1] < 11 && boundary.at(-1)[1] > 15.85)
+  assert.equal(entry.position.y, walkingLevel(entry.position.x, 14))
   assert.equal(dividerHeight, 12 * .3048)
-  // No fence crosses the gravel drive between the road and the house.
-  for (const [x, z] of boundary) if (x < -49.3) assert.ok(z < 11 || z > 15.85)
+  assert.equal(fenceRuns.length, 2)
+  assert.ok(westRun.every(([x, z]) => z < -65 && bearing(x, z)[1] < 0))
+  assert.ok(northRun.every(([x, z]) => x > -13 && (x > 11.9 || z > 11.63)))
+  assert.ok(Math.min(...westRun.map(p => p[1])) < -160)
+  assert.ok(northRun[0][0] > 100)
 })
 
-test('deer mesh follows the bank and lower lawn at six feet without closing across the gates', () => {
+test('the two open six-foot nets follow the ground, with separate matching map lines', () => {
   const group = new Group()
-  addDeerFence(group, boundary)
-  const wire = group.children.find(child => child.material.transparent)
-  const p = wire.geometry.getAttribute('position')
+  const guide = addDeerFence(group, fenceRuns)
+  const wires = group.children.filter(child => child.material?.transparent)
+  assert.equal(wires.length, 2)
+  assert.equal(guide.visible, false)
+  assert.equal(guide.children.length, 2)
   assert.equal(fenceHeight, 6 * .3048)
-  // The second half forms the horizontal face of the tension wire.
-  const net = p.count / 2
-  for (let i = 0; i < net; i += 2) {
-    const x = p.getX(i), z = p.getZ(i)
-    assert.ok(Math.abs(p.getY(i) - level(x, z)) < .0001)
-    assert.ok(Math.abs(p.getY(i + 1) - p.getY(i) - fenceHeight) < .0001)
-    assert.equal(p.getY(net + i), p.getY(i + 1))
-    if (i > 0) assert.ok(Math.hypot(x - p.getX(i - 2), z - p.getZ(i - 2)) < .56)
+  for (const [run, wire] of wires.entries()) {
+    const path = fenceRuns[run]
+    const line = guide.children[run].geometry
+    assert.equal(line.attributes.instanceStart.count, path.length - 1)
+    const p = wire.geometry.getAttribute('position')
+    // The second half forms the horizontal face of the tension wire.
+    const net = p.count / 2
+    for (const [i, [x, z]] of [[0, path[0]], [net - 2, path.at(-1)]]) {
+      assert.ok(Math.hypot(p.getX(i) - x, p.getZ(i) - z) < .001)
+    }
+    for (let i = 0; i < net; i += 2) {
+      const x = p.getX(i), z = p.getZ(i)
+      assert.ok(Math.abs(p.getY(i) - lawnLevel(x, z)) < .0001)
+      assert.ok(Math.abs(p.getY(i + 1) - p.getY(i) - fenceHeight) < .0001)
+      assert.equal(p.getY(net + i), p.getY(i + 1))
+      if (i > 0) assert.ok(Math.hypot(x - p.getX(i - 2), z - p.getZ(i - 2)) < .56)
+    }
+    assert.equal(wire.geometry.index.count, (net / 2 - 1) * 12)
   }
-  assert.equal(wire.geometry.index.count, (net / 2 - 1) * 12)
 })

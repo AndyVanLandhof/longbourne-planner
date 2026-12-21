@@ -1,5 +1,5 @@
 import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
-import { walkingLevel, north } from './terrain.js'
+import { driveHeight, level, walkingLevel, north } from './terrain.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 // The converted BIMx scene is in metres. +X is plan north and +Y is up.
@@ -13,17 +13,20 @@ const views = {
   country: { eye: [-137, 79, -133], target: [19, 0, -3], fov: 69 },
   hanger: { eye: [-50, 16, -43], target: [95, 5, 16], fov: 77 },
   slope: { eye: [-107, 12, -65], target: [-5, -9, -50], fov: 84 },
-  gates: { eye: [-88.5, 1.52, 14], target: [-78.5, 1.46, 13.38], fov: 85 },
-  front: { eye: [-77.95, 1.6, 14.89], target: [-64.5, 1.25, 27.65], fov: 82 },
-  fence: { eye: [-38, .10, -42.7], target: [-22, -.47, -44.5], fov: 70 },
+  gates: { eye: [-88.5, driveHeight(-88.5) + eyeHeight, 14], target: [-78.5, driveHeight(-78.5) + 1.61, 13.38], fov: 85 },
+  front: { eye: [-77.95, driveHeight(-77.95) + eyeHeight, 14.89], target: [-64.5, driveHeight(-64.5) + 1.4, 27.65], fov: 82 },
+  route: { eye: [30 - .01 * north[0], 275, -67 - .01 * north[1]], target: [30, 0, -67], span: [307, 282] },
+  fence: { eye: [-15, level(-15, -154.6) + eyeHeight, -154.6], target: [-3, level(-3, -159.7) + 1, -159.7], fov: 75 },
   lane: { eye: [-111, 6.7, -4.2], target: [-75, 1.4, 23], fov: 72 },
   lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
   garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
   east:   { eye: [-35.39, 1.85, 19.2], target: [-35.39, 4.38, 4], fov: 89 },
   parking: { eye: [-34.92, 2.56, 30.95], target: [-32.64, 1.51, 23], fov: 92 },
   poodle: { eye: [-35.78, .62, -16.2], target: [-35.85, .27, -14.23], fov: 59 },
-  drive:  { eye: [-67, 1.8, 14], target: [-34, 3.78, 1.15], fov: 78 },
-  south:  { eye: [-71, .68, -3.68], target: [-47, 3.83, -3.68], fov: 56 },
+  drive:  { eye: [-67, driveHeight(-67) + eyeHeight, 14], target: [-34, 3.78, 1.15], fov: 78 },
+  downhill: { eye: [-50.85, driveHeight(-50.85) + eyeHeight, 14], target: [-78.5, driveHeight(-78.5) + 1.2, 14], fov: 71, walk: true },
+  willow: { eye: [-64.1, 2.15, -27], target: [-60.7, 4.3, -.2], fov: 84 },
+  south:  { eye: [-65, .31, -4.4], target: [-47, 3.99, -3.68], fov: 72 },
   terrace: { eye: [-53.5, 1.95, -6.55], target: [-47.1, 1.63, -3.3], fov: 67 },
   bay:    { eye: [-40.35, 1.48, -20.9], target: [-43.75, 2.95, -12.8], fov: 71 },
   cottage: { eye: [-40, 1.7, 11.65], target: [-22.5, 2.95, 11.65], fov: 63 },
@@ -37,7 +40,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'parking', 'poodle'])
+export const landscapeViews = new Set(['drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'
@@ -316,7 +319,7 @@ export function navigation(root, { on, schedule, pick, inspect, clear, reset, on
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
     if (mode === 'walk') {
       const sensitivity = .0025 * unit
-      look(e.deltaX * sensitivity, e.deltaY * sensitivity)
+      look(-e.deltaX * sensitivity, e.deltaY * sensitivity)
     } else {
       move(0, 1, 0, clamp(-e.deltaY * unit * clamp(camera.position.y * .002, .015, .09), -10, 10))
     }

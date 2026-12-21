@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { westRun } from './fence-route.js'
 import { bearing, crest, fromBearing, hanger, level } from './terrain.js'
 
 // Corners and landmarks are estimated in house coordinates from the roofs
@@ -7,10 +8,6 @@ const copse = [
   [39,-33], [47,-43], [58,-44], [66,-38], [88,-55], [112,-63],
   [132,-72], [149,-84], [185,-73], [177,-18], [133,27], [96,44],
   [85,27], [71,15], [61,-14], [62,-22], [48,-18], [42,-25]
-]
-const track = [
-  [-102,2], [-97,-5], [-82,-23], [-65,-42], [-56,-49], [-48,-51],
-  [-23,-47], [-5,-44], [4,-40], [11,-31], [14,-27]
 ]
 const { sin, cos, PI } = Math
 const { smoothstep } = THREE.MathUtils
@@ -27,7 +24,6 @@ function insideCopse(x, z) {
 
 // A single colour layer varies the grass over the whole estate. It carries
 // field margins, tractor passes, paths and soft shadows beneath the copse.
-// Painting the tracks onto the ground keeps them on the slope at all zooms.
 function fieldLayer(random) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 2048
@@ -76,9 +72,10 @@ function fieldLayer(random) {
   field([[199,-74], [299,-192], [320,-173], [320,96], [167,124], [144,46]], '#b6b673', .22)
   field([[167,124], [320,96], [320,247], [210,267]], '#90ac94', -.2)
   field([[144,46],[167,124],[90,114],[12,81],[-9,73],[-8,25],[29,3],[63,-12],[87,16]], '#87aa91', .35)
-  field([[-102,2],[-67,-43],[-60,-31],[-73,3],[-89,14]], '#d8b37c', .2)
-  field([[-73,3],[-60,-31],[-67,-43],[-47,-52],[4,-41],[12,-29],[62,-15],[30,8],
-    [-6,16],[-16,31],[-39,31],[-77,11]], '#faf9df', 0)
+  // Uninterrupted pasture from the west lawn down to the wooded boundary.
+  field([...westRun, [-103, 2], [-67, 14], [-38, 2], [-10, -22], [42, -27],
+    [88, -55], [133, -68]], '#a0ae70', -.27)
+  field([[-73,3],[-55,-33],[8,-26],[36,-27],[36,8],[-6,16],[-31,22],[-77,11]], '#faf9df', 0)
   field([[35,-29],[61,-15],[84,17],[53,23],[33,8]], '#cfb778', -.28)
   // Broken greens with low frequency variation, avoiding repeating tiles.
   for (let i = 0; i < 4800; i++) {
@@ -98,14 +95,6 @@ function fieldLayer(random) {
   stroke('#cfb983', 1.05)
   path([[36,1],[52,-5],[68,-11]])
   stroke('#b69e68', 1.5)
-  const road = new THREE.SplineCurve(track.map(p => new THREE.Vector2(...p)))
-  path(road.getPoints(128).map(p => p.toArray()))
-  stroke('#67512f88', 4.8)
-  // Alpha controls the gravel, with a patchier strip down the centre.
-  c.globalCompositeOperation = 'destination-out'
-  stroke('#000000bb', 3.8)
-  c.globalCompositeOperation = 'source-over'
-  stroke('#c0ac856e', 1.15)
   const texture = new THREE.CanvasTexture(canvas)
   texture.flipY = false
   texture.anisotropy = 4
@@ -134,7 +123,7 @@ export function fieldMaterial(grass, texture) {
         // Thin, dry grass shows more straw where the field layer is warm.
         float straw = smoothstep(.0, .18, tint.r - tint.g);
         grass += grass.g * (vec3(.04,.0,.21) + straw * vec3(.36,.07,.06));
-        diffuseColor.rgb = mix(grass, vec3(.42,.32,.23), 1. - cover.a);
+        diffuseColor.rgb = grass;
       `)
   }
   return material
@@ -198,6 +187,18 @@ export function countryside({ tree, cloud, woods, branch }) {
       if (hanger(n, side) < .025) continue
       const [x, z] = fromBearing(n, side)
       crown(x, z, 12 + random() * 8, 25 + random() * 10, true)
+    }
+  }
+  // The far field meets a broken line of trees outside the western wire.
+  // Keep the mesh clear of trunks, with occasional overhanging crowns.
+  for (let i = 1; i < westRun.length; i++) {
+    const [x, z] = westRun[i - 1], [u, v] = westRun[i]
+    const dx = u - x, dz = v - z, length = Math.hypot(dx, dz)
+    for (let d = 0; d < length; d += 5 + 4 * random()) {
+      if (random() < .12) continue
+      const offset = 4 + random() * 4
+      const h = 6 + random() * 8
+      crown(x + (dx * d - dz * offset) / length, z + (dz * d + dx * offset) / length, h, h * .9, false)
     }
   }
   return texture
