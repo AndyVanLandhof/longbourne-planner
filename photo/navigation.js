@@ -1,0 +1,302 @@
+import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+// The converted BIMx scene is in metres. +X points north and +Y points up.
+// Horizontal field of view keeps the same building frontage on different screens.
+const views = {
+  aerial: { eye: [-53, 60, -109.5], target: [-19, 2.7, -1.5], fov: 31 },
+  lawn:   { eye: [-19, 2, -44], target: [-19, 3.4, -8], fov: 88 },
+  garden: { eye: [12.65, 5.76, -31.25], target: [-2.3, 2, -3.5], fov: 83 },
+  side:   { eye: [25, 8, 17], target: [-16, 1, -4], fov: 75 },
+  barn:   { eye: [-10, 3, -31], target: [-5.1, 2.5, -7.5], fov: 64 },
+  approach: { eye: [-3.5, 1.6, -21], target: [0.8, 2.1, -10], walk: true },
+  doors:  { eye: [0.1, 1.6, -14.35], target: [0.9, 1.5, -10.6], walk: true },
+  loggia: { eye: [-14.6, 1.6, -4.96], target: [-4, 1.2, -3.55], walk: true },
+  inside: { eye: [0.9, 1.6, -9.88], target: [0.9, 1.3, 4], walk: true },
+  out:    { eye: [0.58, 1.6, 6.44], target: [0.58, 1.52, -10.6], walk: true },
+  west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
+  top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
+}
+const keys = {
+  KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  KeyQ: 'down', KeyE: 'up'
+}
+const help = {
+  orbit: 'Drag to orbit · Shift-drag to pan · Scroll to zoom\nClick to inspect · Double-click to focus',
+  walk: 'Drag to look · WASD, arrows or scroll to walk\nDouble-click to move here · Esc to orbit',
+  fly: 'Drag to look · WASD to fly · E up · Q down\nShift for speed · Esc to orbit'
+}
+const clamp = MathUtils.clamp
+const up = new Vector3(0, 1, 0)
+const eyeHeight = 1.6
+
+function verticalFov(horizontal, aspect, orbit) {
+  const half = MathUtils.degToRad(horizontal / 2)
+  return clamp(2 * MathUtils.radToDeg(Math.atan(Math.tan(half) / aspect)), orbit ? 15 : 46, 100)
+}
+
+export function navigation(root, { on, schedule, pick, inspect, clear, reset, onPlace }) {
+  const $ = id => root.querySelector('#' + id)
+  const stage = $('model-stage'), canvas = $('canvas'), menu = $('viewpoint')
+  const held = new Map(), direction = new Vector3(), right = new Vector3()
+  let orbit, camera, mode, span, horizontal, lastFrame, pointer, glide, fast = false
+  const focus = () => canvas.focus({ preventScroll: true })
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight
+    if (!camera || !w || !h) return
+    const aspect = w / h
+    if (camera.isOrthographicCamera) {
+      const vertical = Math.max(span[1], span[0] / aspect)
+      camera.left = -vertical * aspect / 2
+      camera.right = vertical * aspect / 2
+      camera.top = vertical / 2
+      camera.bottom = -vertical / 2
+    } else {
+      camera.aspect = aspect
+      camera.fov = verticalFov(horizontal, aspect, mode === 'orbit')
+    }
+    camera.updateProjectionMatrix()
+    schedule()
+  }
+
+  function stop() {
+    held.clear()
+    fast = false
+    pointer = lastFrame = glide = null
+  }
+
+  function place(next, eye, target, preset = '') {
+    stop()
+    orbit?.dispose()
+    orbit = null
+    mode = stage.dataset.mode = next
+    const view = views[preset]
+    span = view?.span
+    horizontal = view?.fov || 88
+    camera = span ? new OrthographicCamera(-1, 1, 1, -1, 0.05, 900) : new PerspectiveCamera(55, 1, 0.035, 900)
+    camera.position.copy(eye)
+    camera.rotation.order = 'YXZ'
+    camera.lookAt(target)
+    if (mode === 'orbit') {
+      orbit = new OrbitControls(camera, canvas)
+      orbit.target.copy(target)
+      orbit.minDistance = 0.16
+      orbit.maxDistance = 270
+      orbit.minZoom = 0.25
+      orbit.maxZoom = 150
+      // Keep the aerial presets upright, but let a visitor looking up at
+      // the rafters start orbiting from exactly the same position.
+      orbit.maxPolarAngle = preset ? Math.PI * 0.53 : Math.PI
+      orbit.zoomToCursor = true
+      orbit.update()
+      orbit.addEventListener('change', () => { menu.value = ''; schedule() })
+    }
+    menu.value = preset
+    for (const b of root.querySelectorAll('button[data-mode]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
+    }
+    for (const b of root.querySelectorAll('.zoom [data-move]')) b.hidden = mode !== 'fly'
+    root.querySelector('.pad').hidden = mode === 'orbit'
+    $('plus').hidden = $('minus').hidden = mode !== 'orbit'
+    $('help').textContent = help[mode]
+    clear()
+    onPlace(mode, preset)
+    resize()
+  }
+
+  function setView(name) {
+    const view = views[name]
+    if (view) place(view.walk ? 'walk' : 'orbit', new Vector3(...view.eye), new Vector3(...view.target), name)
+  }
+
+  function switchMode(next) {
+    if (next === mode) return
+    const eye = camera.position.clone()
+    const look = camera.getWorldDirection(new Vector3())
+    if (next === 'walk') {
+      // From the aerial or plan view, land on the lawn facing the arched entrance.
+      if (eye.y > 9 || Math.abs(look.y) > 0.9 || eye.z < -48) return setView('approach')
+      eye.y = eyeHeight
+      look.y = 0
+      look.normalize()
+    } else if (orbit) {
+      // Change to the wider flight lens while keeping the subject in frame.
+      const halfHeight = camera.isOrthographicCamera ? camera.top / camera.zoom
+        : eye.distanceTo(orbit.target) * Math.tan(MathUtils.degToRad(camera.fov / 2))
+      const flightFov = verticalFov(88, stage.clientWidth / stage.clientHeight, false)
+      eye.copy(orbit.target).addScaledVector(look, -halfHeight / Math.tan(MathUtils.degToRad(flightFov / 2)))
+    }
+    const distance = next === 'orbit' ? clamp(eye.y / Math.max(.45, -look.y), 4, 270) : 1
+    place(next, eye, eye.clone().addScaledVector(look, distance))
+  }
+
+  function move(side, forward, lift, distance) {
+    const length = Math.hypot(side, forward, lift)
+    if (!length) return
+    camera.getWorldDirection(direction)
+    right.crossVectors(direction, up).normalize()
+    if (mode === 'walk') {
+      direction.y = 0
+      direction.normalize()
+    }
+    const amount = distance / length
+    camera.position.addScaledVector(direction, forward * amount)
+      .addScaledVector(right, side * amount).addScaledVector(up, lift * amount)
+    if (mode === 'fly') camera.position.y = clamp(camera.position.y, -20, 250)
+    menu.value = ''
+    glide = null
+    schedule()
+  }
+
+  function step(time) {
+    if (glide) {
+      const t = clamp((time - glide.start) / 460, 0, 1)
+      camera.position.lerpVectors(glide.from, glide.to, t * t * (3 - 2 * t))
+      if (t < 1) schedule()
+      else glide = null
+    }
+    if (!held.size) return
+    const dt = clamp((time - lastFrame) / 1000, 0, .1)
+    lastFrame = time
+    const active = new Set(held.values())
+    const speed = mode === 'walk' ? 2.6 : clamp(camera.position.y * 0.5, 4, 32)
+    move(active.has('right') - active.has('left'), active.has('forward') - active.has('back'),
+      active.has('up') - active.has('down'), dt * speed * (fast ? 3 : 1))
+  }
+
+  function press(code, action) {
+    if (held.has(code)) return
+    if (!held.size) lastFrame = performance.now()
+    held.set(code, action)
+    // Give short taps a response even if released before the next animation frame.
+    nudge(action)
+  }
+
+  function nudge(action) {
+    move((action === 'right') - (action === 'left'), (action === 'forward') - (action === 'back'),
+      (action === 'up') - (action === 'down'), .12)
+  }
+
+  function release(code) {
+    if (held.delete(code) && held.size) schedule()
+  }
+
+  function zoom(factor) {
+    if (!orbit) return
+    if (camera.isOrthographicCamera) {
+      camera.zoom = clamp(camera.zoom * factor, orbit.minZoom, orbit.maxZoom)
+      camera.updateProjectionMatrix()
+    } else camera.position.lerp(orbit.target, 1 - 1 / factor)
+    orbit.update()
+    schedule()
+  }
+
+  function goTo(e) {
+    const hit = pick(e)
+    if (!hit) return
+    clear()
+    menu.value = ''
+    if (orbit) {
+      if (camera.isOrthographicCamera) {
+        camera.position.add(hit.point.clone().sub(orbit.target))
+        zoom(1.7)
+      } else camera.position.lerp(hit.point, 0.5)
+      orbit.target.copy(hit.point)
+      orbit.update()
+    } else {
+      const from = camera.position.clone(), to = hit.point.clone()
+      if (mode === 'walk') to.y = eyeHeight
+      const distance = from.distanceTo(to)
+      if (distance < .45) return
+      to.lerp(from, .4 / distance)
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) camera.position.copy(to)
+      else glide = { from, to, start: performance.now() }
+    }
+    schedule()
+  }
+
+  on(menu, 'change', () => { setView(menu.value); focus() })
+  for (const b of root.querySelectorAll('button[data-mode]')) {
+    on(b, 'click', () => { switchMode(b.dataset.mode); focus() })
+  }
+  for (const b of root.querySelectorAll('[data-move]')) {
+    const action = b.dataset.move
+    on(b, 'pointerdown', e => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      focus()
+      b.setPointerCapture(e.pointerId)
+      press(b, action)
+    })
+    on(b, 'lostpointercapture', () => release(b))
+    on(b, 'click', e => { if (!e.detail) nudge(action) })
+  }
+  on(canvas, 'pointerdown', e => {
+    focus()
+    if (orbit && !e.isPrimary) { pointer = null; return }
+    if (pointer || e.button !== 0) return
+    if (!orbit) canvas.setPointerCapture(e.pointerId)
+    pointer = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId }
+    glide = null
+  })
+  on(canvas, 'pointermove', e => {
+    if (pointer?.id !== e.pointerId) return
+    const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y
+    if (!pointer.moved && Math.hypot(dx, dy) < 4) return
+    pointer.moved = true
+    pointer.x = e.clientX
+    pointer.y = e.clientY
+    if (orbit) return
+    const sensitivity = 2.6 / Math.max(500, stage.clientWidth)
+    camera.rotation.y -= dx * sensitivity
+    camera.rotation.x = clamp(camera.rotation.x - dy * sensitivity, -1.55, 1.55)
+    menu.value = ''
+    schedule()
+  })
+  on(canvas, 'pointerup', e => {
+    if (pointer?.id !== e.pointerId) return
+    if (!pointer.moved) inspect(e)
+    pointer = null
+  })
+  on(canvas, 'pointercancel', e => { if (pointer?.id === e.pointerId) pointer = null })
+  on(canvas, 'dblclick', goTo)
+  on(canvas, 'wheel', e => {
+    if (orbit) return
+    e.preventDefault()
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1)
+    const multiplier = mode === 'walk' ? .009 : clamp(camera.position.y * .002, .015, .09)
+    move(0, 1, 0, clamp(-delta * multiplier, -10, 10))
+  }, { passive: false })
+
+  on(root, 'keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select')) return
+    if (e.key === 'Escape') {
+      if (!$('info').hidden) clear()
+      else switchMode('orbit')
+      focus()
+    }
+    if (e.key === 'Home') { reset(); focus() }
+    if (['+', '='].includes(e.key)) zoom(1.3)
+    if (e.key === '-') zoom(1 / 1.3)
+    if (orbit) return
+    fast = e.shiftKey
+    const action = keys[e.code]
+    if (!action || (mode === 'walk' && ['up', 'down'].includes(action))) return
+    e.preventDefault()
+    press(e.code, action)
+  })
+  on(window, 'keyup', e => { fast = e.shiftKey; release(e.code) })
+  on(window, 'blur', stop)
+  on(document, 'visibilitychange', stop)
+  on($('plus'), 'click', () => zoom(1.3))
+  on($('minus'), 'click', () => zoom(1 / 1.3))
+  on($('reset'), 'click', () => { reset(); focus() })
+
+  return {
+    get camera() { return camera },
+    setView, step, resize, stop,
+    dispose() { stop(); orbit?.dispose() }
+  }
+}

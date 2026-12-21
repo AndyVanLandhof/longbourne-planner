@@ -38,9 +38,10 @@ export function mount(host, api, activation) {
   const $ = id => root.getElementById(id);
   const image = $('scene'), frame = $('frame'), model = $('model');
   const photos = new Map();
-  let key, viewer, mode = 'gallery', scene = 'garden', opening, loading3D;
+  let key, viewer, mode = 'model', scene = 'garden', opening, loading3D, jump;
 
   function show(id) {
+    if (id !== 'model') viewer?.stop();
     for (const name of ['gallery', 'model', 'notice']) $(name).hidden = name !== id;
     $('still').setAttribute('aria-pressed', String(mode === 'gallery'));
     $('explore').setAttribute('aria-pressed', String(mode === 'model'));
@@ -85,17 +86,23 @@ export function mount(host, api, activation) {
     const name = scene;
     if (mode === 'model') {
       if (!viewer) {
-        notice('Opening the architect’s model…', 'Loading 11 MB of geometry and finishes.');
+        notice('Opening the 3D view…', 'Loading the architect’s model, garden and finishes.');
         loading3D ??= loadModel();
         try {
           viewer = await loading3D;
-        } catch {
+        } catch (error) {
+          console.error('Cannot open the 3D model', error);
           loading3D = null;
           if (mode === 'model') notice('The model could not open', 'Check your connection and use a current browser with WebGL 2 enabled. The spring illustrations are still available.', 'retry');
           return;
         }
       }
-      if (mode === 'model') { show('model'); viewer.resize(); }
+      if (mode === 'model') {
+        show('model');
+        if (jump) { viewer.setView(jump); jump = null; }
+        viewer.resize();
+        $('canvas').focus({ preventScroll: true });
+      }
       return;
     }
     if (!photos.has(name)) {
@@ -149,7 +156,12 @@ export function mount(host, api, activation) {
   };
   $('retry').onclick = open;
   $('explore').onclick = () => { mode = 'model'; open(); };
-  $('still').onclick = () => { mode = 'gallery'; open(); };
+  $('still').onclick = () => { mode = 'gallery'; jump = null; open(); };
+  $('jump').onclick = () => {
+    jump = { garden: 'aerial', lawn: 'lawn', doorway: 'doors' }[scene];
+    mode = 'model';
+    open();
+  };
   model.addEventListener('modelerror', () => {
     viewer?.dispose();
     viewer = loading3D = null;

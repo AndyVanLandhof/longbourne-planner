@@ -2,8 +2,8 @@
   <header>
     <h2>Longbourne Barn</h2>
     <div class="switch" role="group" aria-label="Presentation">
-      <button id="still" aria-pressed="true">Spring views</button>
-      <button id="explore" aria-pressed="false">Explore 3D</button>
+      <button id="explore" aria-pressed="true" title="Architect’s pool scheme from August 2025 with proposed finishes">Live 3D</button>
+      <button id="still" aria-pressed="false">Spring views</button>
     </div>
     <button id="expand" class="icon" title="Full screen" aria-label="Full screen">
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 6V1H6M12 1H17V6M1 12V17H6M12 17H17V12"></path></svg>
@@ -20,6 +20,7 @@
     </div>
     <footer>
       <div class="caption" aria-live="polite"><strong id="caption"></strong><small>AI illustration · Proposed finishes and planting</small></div>
+      <button id="jump">Explore this view in 3D <span aria-hidden="true">→</span></button>
       <nav aria-label="Spring illustrations">
         <button data-scene="garden" aria-pressed="true">Aerial</button>
         <button data-scene="lawn" aria-pressed="false">West lawn</button>
@@ -29,18 +30,47 @@
   </section>
   <section id="model" hidden aria-label="Architect’s property model">
     <div id="model-stage">
-      <canvas id="canvas" tabindex="0" aria-label="Orbit the model. Select a building element for details."></canvas>
-      <nav class="float" aria-label="Camera presets">
-        <button data-camera="aerial" aria-pressed="true">Aerial</button>
-        <button data-camera="garden">Garden</button>
-        <button data-camera="west">West elevation</button>
-        <button data-camera="barn">Barn &amp; loggia</button>
-        <button data-camera="top">Plan ↑ N</button>
+      <canvas id="canvas" tabindex="0" aria-label="Interactive property model" aria-describedby="help"></canvas>
+      <nav class="float" aria-label="Movement">
+        <button data-mode="orbit" aria-pressed="true" title="Rotate around the building">
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><ellipse cx="10" cy="10" rx="9" ry="5" transform="rotate(-28 10 10)"/></svg>Orbit
+        </button>
+        <button data-mode="walk" aria-pressed="false" title="Move at eye level">
+          <svg viewBox="0 0 20 20"><circle cx="12" cy="3" r="1.5"/><path d="m4 10 1-3 5-1 3 4 3 1M10 6l-2 6 4 2 1 4M8 12l-2 4-3 2"/></svg>Walk
+        </button>
+        <button data-mode="fly" aria-pressed="false" title="Move freely in any direction">
+          <svg viewBox="0 0 20 20"><path d="M2 9 18 2l-7 16-2.5-6.5zM8.5 11.5 18 2"/></svg>Fly
+        </button>
       </nav>
+      <div class="float places">
+        <select id="viewpoint" aria-label="Go to a viewpoint">
+          <option value="" disabled>Go to view…</option>
+          <option value="aerial" selected>Aerial</option>
+          <option value="lawn">West lawn</option>
+          <option value="garden">Garden</option>
+          <option value="side">Courtyard</option>
+          <option value="barn">Barn &amp; loggia</option>
+          <option value="approach">Approach on foot</option>
+          <option value="doors">Barn doors</option>
+          <option value="loggia">Under the loggia</option>
+          <option value="inside">Inside the barn</option>
+          <option value="out">Looking out</option>
+          <option value="west">West elevation</option>
+          <option value="top">Plan ↑ N</option>
+        </select>
+      </div>
+      <div class="float pad" role="group" aria-label="Move" hidden>
+        <button data-move="left" aria-label="Move left">←</button>
+        <button data-move="forward" aria-label="Move forward">↑</button>
+        <button data-move="back" aria-label="Move back">↓</button>
+        <button data-move="right" aria-label="Move right">→</button>
+      </div>
       <div class="float zoom">
         <button class="icon" id="minus" aria-label="Zoom out">−</button>
         <button class="icon" id="plus" aria-label="Zoom in">+</button>
-        <button id="reset">Reset</button>
+        <button data-move="up" aria-label="Fly up" title="Rise (E)" hidden>↑</button>
+        <button data-move="down" aria-label="Fly down" title="Descend (Q)" hidden>↓</button>
+        <button id="reset" title="Return to the aerial view">Reset</button>
       </div>
       <aside id="info" class="float" hidden aria-live="polite">
         <div><small id="category"></small><strong id="elementName"></strong><small id="detail"></small></div>
@@ -50,17 +80,18 @@
     <footer>
       <div class="caption"><strong>Architect’s model · 1 August 2025</strong><small>Earlier pool scheme with proposed finishes · Read only</small></div>
       <div class="tools">
-        <label><input id="trees" type="checkbox"> Trees</label>
+        <label><input id="planting" type="checkbox" checked> Garden</label>
+        <label><input id="trees" type="checkbox"> BIMx trees</label>
         <label><input id="clip" type="checkbox"> Cut above</label>
         <input id="height" type="range" min="-3.5" max="11" step=".05" value="1.5" aria-label="Cut height in metres">
         <output for="height" id="level">1.50 m</output>
       </div>
-      <small class="help">Drag to orbit · Shift-drag to pan<br>Scroll to zoom · Click to inspect</small>
+      <small id="help" aria-live="polite"></small>
     </footer>
   </section>
   <section id="notice">
     <div>
-      <h3 id="status" role="status">Opening the spring views…</h3>
+      <h3 id="status" role="status">Opening the model…</h3>
       <p id="advice"></p>
       <input hidden type="file" id="source" accept=".bimx">
       <button id="choose" hidden>Choose BIMx file</button>

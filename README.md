@@ -30,7 +30,14 @@ Twelve built-in finishes are drawn procedurally in the browser (oak, walnut, lim
 
 Open `/#photo` and sign in. On first use, select the original BIMx export dated 1 August 2025 or use the private activation link. The browser can derive the key from the file without uploading the file. The planner saves a sealed copy of the key in Blob for other signed-in devices. Keep activation links private. Their fragments contain the key to the encrypted assets. The ordinary `/#photo` link is safe to bookmark.
 
-**Spring views** shows three AI design illustrations. **Explore 3D** uses the 2025 architect's pool scheme with proposed exterior finishes. Drag to orbit, Shift-drag to pan, scroll to zoom and click an element to inspect it. Try Plan with Cut above at 1.50 m. For live furniture and layout changes, use the existing Plan and 3D tabs.
+**Live 3D** opens on an aerial view of the architect's August 2025 pool scheme. The spring garden and finishes are illustrative. The original model is read-only. Use the planner's Plan and 3D tabs for the current layout and furniture.
+
+- **Orbit** by dragging. Shift-drag pans, scrolling zooms and double-clicking sets a new centre of rotation. Click once to inspect an element.
+- **Walk** from the aerial view to start on the lawn. Drag to look around, then use WASD, the arrow keys, scrolling or the on-screen arrows to move. Walking stays 1.6 m above the ground-floor datum and passes through doors, walls and other surfaces. Double-click a point on the model to move towards it.
+- **Fly** to move in the direction you are looking. Use E to rise and Q to descend, or use the up and down buttons by Reset. Hold Shift to travel faster in Walk or Fly.
+- Pick a viewpoint in the top right to jump straight to the loggia, inside the barn or to a plan or elevation. Try Plan with Cut above at 1.50 m. Escape closes element details or returns to Orbit. Reset restores the aerial view and default visibility.
+
+**Spring views** shows three AI illustrations. **Explore this view in 3D** opens a similar camera angle in the model. The lighting and reflections in Live 3D use Poly Haven's [Immenstadter Horn](https://polyhaven.com/a/immenstadter_horn) HDR panorama (CC0).
 
 The repository only holds AES-GCM encrypted copies of the illustrations and packed model. For a replacement export, run `node scripts/pack-photo.mjs original.bimx model.glb garden.webp lawn.webp doorway.webp` with files outside the checkout. The GLB must have embedded textures and retain the BIMx element extras and scene coordinates. Keep the original files and keys out of Git. The model requires a current browser with WebGL 2 and gzip DecompressionStream support.
 
