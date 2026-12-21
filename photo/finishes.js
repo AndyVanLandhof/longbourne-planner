@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dress, existingCover } from './aperture.js'
 
 // Tileable swatches in metres. Colour and relief use exactly the same joints.
 // The second map packs height in red and roughness in green.
@@ -288,6 +289,7 @@ export function project(mesh, kind, inside) {
 }
 
 export function finishes(model) {
+  model.updateMatrixWorld(true)
   const surfaces = new Map()
   const tint = (name, color, extra = {}) => {
     if (!surfaces.has(name)) surfaces.set(name, new THREE.MeshStandardMaterial({
@@ -407,10 +409,15 @@ export function finishes(model) {
         roughness: .1, metalness: .4, userData: { glazing: true }
       })
     } else if (opening && mat.transparent && existing) {
-      // The existing rooms are empty in the export. Shade behind the sashes
-      // so opposite brick walls don't show through the glass.
-      node.material = tint('house glass', 0x434744, {
-        roughness: .16, metalness: .22, userData: { glazing: true }
+      if (!bounds) node.geometry.computeBoundingBox()
+      const centre = node.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(node.matrixWorld)
+      const cover = existingCover(id, centre)
+      if (cover) {
+        // Repeated sashes share one BIM mesh but can have different blinds.
+        node.geometry = dress(node.geometry.clone(), cover)
+      }
+      node.material = tint(cover ? 'house windows' : 'house glass', 0x434744, {
+        roughness: .16, userData: { glazing: true, furnished: !!cover }
       })
     } else if (opening && mat.transparent) {
       node.material = tint('glass', 0x546568, {

@@ -51,7 +51,7 @@ export async function createModel(root, bytes) {
   const events = new AbortController()
   const on = (el, type, handler, options) => el.addEventListener(type, handler, { ...options, signal: events.signal })
   const geometries = new Set(), materials = new Set(), textures = new Set()
-  let nav, renderer, model, observer, sun, garden, sky, pending, disposed = false
+  let nav, renderer, model, observer, sun, garden, sky, reflections, pending, disposed = false
   let highlighted = [], plan = false
 
   // Render on demand, continuing the frame loop only while the camera is moving.
@@ -146,6 +146,7 @@ export async function createModel(root, bytes) {
     }
     details.disabled = !showSite
     if (visible !== garden.visible) renderer.shadowMap.needsUpdate = true
+    reflections.show(visible, detailed)
     garden.visible = visible
     if (garden.userData.contextSlab) garden.userData.contextSlab.visible = !visible
     planting.disabled = !showSite
@@ -204,6 +205,7 @@ export async function createModel(root, bytes) {
     cancelAnimationFrame(pending)
     sun?.shadow.dispose()
     garden?.traverse(n => { if (n.isInstancedMesh) n.dispose() })
+    reflections?.dispose()
     sky?.dispose()
     dome.material.uniforms.grain.value.dispose()
     dome.material.dispose()
@@ -239,10 +241,12 @@ export async function createModel(root, bytes) {
     const occlusion = addOcclusion(model, garden)
     if (occlusion) textures.add(occlusion)
     trackResources(garden)
-    scene.add(model, garden, dome)
+    scene.add(garden, dome)
+    scene.fog = fog
     sky = await skyPromise
     sun = afternoon(scene, renderer, sky)
-    addReflections(model, sky)
+    reflections = addReflections(model, scene, renderer)
+    scene.add(model)
     nav = navigation(root, { on, schedule, pick, inspect, clear: clearSelection, reset, onPlace })
     observer = new ResizeObserver(resize)
     observer.observe(stage)

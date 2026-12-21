@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dress } from './aperture.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Long, slightly wandering fibres run parallel to the first UV axis.
@@ -39,7 +40,7 @@ export function addCottage(model) {
   const oak = material('Weatherboards and carriage doors', { map, bumpMap: map, bumpScale: 0.003, roughness: 0.76 })
   const trim = material('Cottage joinery and leadwork', { roughness: 0.62 })
   const iron = material('Rainwater goods and ironmongery', { roughness: 0.39, metalness: 0.43 })
-  const glass = material('Cottage glazing', { userData: { glazing: true }, roughness: 0.1, metalness: 0.52, envMapIntensity: 1.3 })
+  const glass = material('Cottage glazing', { userData: { glazing: true, furnished: true } })
   const batches = new Map()
   const ink = 0x282727, lead = 0x615e5c, frame = 0xd6cfc2, beam = 0xb69d7f
   const sides = [-1, 1]
@@ -65,9 +66,9 @@ export function addCottage(model) {
   function box(x, y, z, w, h, d, colour, surface, angle = 0) {
     part(new THREE.BoxGeometry(w, h, d).rotateZ(angle), x, y, z, colour, surface, h > w)
   }
-  function windowLight(x, y, z, w, h, cols, rows, paint = frame) {
+  function windowLight(x, y, z, w, h, cols, rows, paint = frame, drop = 0) {
     box(x, y, z, w + 0.07, h + 0.07, 0.07, 0x453f38)
-    box(x, y, z + 0.039, w, h, 0.014, 0x3e5057, glass)
+    part(dress(new THREE.PlaneGeometry(w, h), [0, 0, drop]), x, y, z + .046, 0x3e5057, glass)
     for (let i = 0; i <= cols; i++) {
       const stile = !i || i === cols ? 0.055 : cols === 4 && i === 2 ? 0.062 : 0.019
       box(x + w * (i / cols - 0.5), y, z + 0.055, stile, h + 0.05, 0.045, paint)
@@ -78,7 +79,7 @@ export function addCottage(model) {
     box(x, y - h / 2 - 0.045, z + 0.05, w + 0.12, 0.055, 0.15, paint)
   }
   function oculus(x, y, z, radius, paint) {
-    part(new THREE.CircleGeometry(radius, 48), x, y, z, 0x28383c, glass)
+    part(dress(new THREE.CircleGeometry(radius, 48)), x, y, z, 0x28383c, glass)
     for (const scale of [0.18, 0.62, 1]) {
       part(new THREE.TorusGeometry(radius * scale, scale === 1 ? 0.034 : 0.009, 8, 48), x, y, z + 0.015, paint)
     }
@@ -132,7 +133,7 @@ export function addCottage(model) {
     }
     box(x, 3.565, -0.907, 1.47, 0.119, 0.18, 0x817d79)
     box(x, i ? 4.518 : 4.589, -1.05, i ? 1.62 : 1.49, 0.081, 0.35, 0x3d3733)
-    windowLight(x, 4.064, -0.9, 1.05, 0.76, 4, 3)
+    windowLight(x, 4.064, -0.9, 1.05, 0.76, 4, 3, frame, [.98, .37, .52, .14, .82, .25][i])
   }
 
   // A brick plinth remains visible below the lapped, silvered boarding.
@@ -150,7 +151,7 @@ export function addCottage(model) {
   for (const x of [4.34, 5.8, 7.67, 11.13, 12.91]) {
     const porch = x > 10
     windowLight(x, porch ? 1.62 : 1.56, porch ? 0.076 : 0.161, porch ? 0.64 : 0.81,
-      porch ? 0.78 : 1.05, 3, 3, porch ? 0x847568 : frame)
+      porch ? 0.78 : 1.05, 3, 3, porch ? 0x847568 : frame, porch ? 0 : .16)
   }
   box(6.737, 1.06, 0.166, 0.96, 2.17, 0.09, frame)
   box(6.737, 0.524, 0.214, 0.73, 0.752, 0.024, 0xbab2a6)

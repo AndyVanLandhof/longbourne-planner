@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { project } from './finishes.js'
+import { dress } from './aperture.js'
 
 // The existing house is only a context shell in the architect's export.
 // Photo-matched details sit against the two blank faces. Coordinates are
@@ -9,30 +10,6 @@ const sides = [-1, 1]
 const paint = (color, roughness = .78, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness })
 
-// Give the glazing a varied, shaded interior behind the reflected sky.
-// The original room interiors are absent from the export.
-function windowGlass(opening) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 384
-  const ctx = canvas.getContext('2d')
-  const shade = ctx.createLinearGradient(0, 0, 0, 384)
-  shade.addColorStop(0, '#13171b')
-  shade.addColorStop(.35, '#2d3030')
-  shade.addColorStop(1, '#474335')
-  ctx.fillStyle = shade
-  ctx.fillRect(0, 0, 256, 384)
-  for (let i = 0; i < 256; i++) {
-    if (Math.abs(i - 128) < opening) continue
-    const light = 147 + 17 * Math.sin(.28 * i) + 7 * Math.cos(.73 * i)
-    ctx.fillStyle = 'rgb(' + light + ',' + (light - 5) + ',' + (light - 19) + ')'
-    ctx.fillRect(i, 0, 1, 384)
-  }
-  const map = new THREE.CanvasTexture(canvas)
-  map.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshStandardMaterial({ map, userData: { glazing: true }, roughness: .115, metalness: .28, envMapIntensity: 1.55 })
-}
-
 export function addHouse(model, { brick, sash }) {
   const house = new THREE.Group()
   house.name = 'Existing house · elevations'
@@ -40,15 +17,19 @@ export function addHouse(model, { brick, sash }) {
   const lead = paint(0x686365, .6, .23), iron = paint(0x2a2929, .46, .34)
   const door = paint(0x1d2632, .28), brass = paint(0xc59146, .31, .77)
   const terracotta = [0x98472e, 0x9c4a32, 0x873929, 0xab5134].map(c => paint(c))
-  const panes = [windowGlass(101), windowGlass(73), windowGlass(5)]
+  const panes = new THREE.MeshStandardMaterial({
+    name: 'Sash glass', userData: { glazing: true, furnished: true }
+  })
+  const fanlight = new THREE.MeshStandardMaterial({ name: 'Fanlight', userData: { glazing: true } })
   const batches = new Map()
   const frame = new THREE.Matrix4()
 
   // Bake each elevation's small pieces into material batches. No per-pane
   // draw calls, inspection IDs or edits to the original walls are needed.
-  function add(material, geometry, x, y, z) {
+  function add(material, geometry, x, y, z, cover) {
     if (!batches.has(material)) batches.set(material, [])
     geometry.translate(x, y, z).applyMatrix4(frame)
+    if (material === panes) dress(geometry, cover)
     batches.get(material).push(geometry.index ? geometry.toNonIndexed() : geometry)
   }
   function box(mat, x, y, z, w, h, d) {
@@ -99,23 +80,36 @@ export function addHouse(model, { brick, sash }) {
     }
   }
 
-  function casement(x, bottom, z, w, h, columns, rows, glass, french = false) {
+  // A sloped putty fillet catches the light on either side of each
+  // painted timber glazing bar. The sash meeting rail stands further out.
+  function glazingBar(x, y, z, length, horizontal, rail) {
+    const width = rail ? .029 : .014, depth = rail ? .048 : .028
+    const section = [[-width, 0], [width, 0], [width - .006, -.009],
+      [width - .006, -depth], [-width + .006, -depth], [-width + .006, -.009]]
+    const shape = new THREE.Shape(section.map(([u, v]) => new THREE.Vector2(u, v)))
+    const bar = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false })
+    bar.translate(0, 0, -length / 2).rotateX(-Math.PI / 2)
+    if (horizontal) bar.rotateZ(Math.PI / 2)
+    add(sash, bar, x, y, z + .011)
+  }
+
+  function casement(x, bottom, z, w, h, columns, rows, cover, french = false) {
     const y = bottom + h / 2
     box(recess, x, y, z - .038, w, h, .042)
-    box(glass, x, y, z, w - .07, h - .07, .023)
+    add(panes, new THREE.PlaneGeometry(w - .07, h - .07), x, y, z + .0115, cover)
     moulding(sash, x, y, z + .023, w, h, .056, .07)
     for (let i = 1; i < columns; i++) {
       const centre = french && i * 2 === columns
-      box(sash, x + (w - .08) * (i / columns - .5), y, z + .026, centre ? .058 : .021, h - .09, .029)
+      glazingBar(x + (w - .08) * (i / columns - .5), y, z, h - .09, false, centre)
     }
     for (let i = 1; i < rows; i++) {
       const meeting = i * 2 === rows && !french
-      box(sash, x, y + (h - .08) * (i / rows - .5), z + .026, w - .09, meeting ? .05 : .021, meeting ? .055 : .027)
+      glazingBar(x, y + (h - .08) * (i / rows - .5), z + .0005, w - .09, true, meeting)
     }
   }
 
   function windows(openings, depth) {
-    for (const { x, w, bottom, top, french, blind, glass } of openings) {
+    for (const { x, w, bottom, top, french, blind, cover } of openings) {
       const h = top - bottom
       if (blind) {
         box(brick, x, bottom + h / 2, depth - .097, w, h, .062)
@@ -123,7 +117,7 @@ export function addHouse(model, { brick, sash }) {
         continue
       }
       const z = depth - .093
-      casement(x, bottom, z, w, h, 3, h > 2.18 ? 6 : 4, panes[glass], french)
+      casement(x, bottom, z, w, h, Math.abs(x) > 5 ? 4 : 3, french ? 6 : 4, cover, french)
       box(stone, x, bottom - .035, depth - .017, w + .108, .07, .245)
       if (french) {
         // The three central openings on the south terrace have projecting
@@ -171,7 +165,7 @@ export function addHouse(model, { brick, sash }) {
         cylinder(stone, x, y, 1.495, r, r + .014, h)
       }
       box(stone, x, 3.298, 1.495, .54, .089, .54)
-      casement(s * .875, .691, .546, .485, 1.788, 1, 4, panes[0])
+      casement(s * .875, .691, .546, .485, 1.788, 1, 4)
       box(stone, s * .875, .337, .553, .488, .675, .143)
       moulding(sash, s * .875, .337, .625, .36, .491, .036, .044)
     }
@@ -198,7 +192,7 @@ export function addHouse(model, { brick, sash }) {
       const a = i * Math.PI / 48
       arch.push([1.088 * Math.cos(a), .492 * Math.sin(a)])
     }
-    profile(door, 0, 2.55, .543, arch, .025)
+    profile(fanlight, 0, 2.55, .543, arch, .025)
     for (const s of [-2,-1,0,1,2]) {
       const r = .22 - .018 * s * s
       add(sash, new THREE.TorusGeometry(r, .012, 6, 26), s * .374, 2.565 + r, .584)
@@ -211,8 +205,8 @@ export function addHouse(model, { brick, sash }) {
   const central = [], wings = []
   for (const x of [-8.42, -3.08, 0, 3.08, 8.42]) {
     const set = Math.abs(x) < 5 ? central : wings
-    if (x) set.push({ x, w: 1.24, bottom: .59, top: 2.81, glass: x < -5 ? 1 : 0 })
-    set.push({ x, w: 1.22, bottom: 3.974, top: 5.923, glass: x > 5 ? 0 : 2 })
+    if (x) set.push({ x, w: 1.24, bottom: .59, top: 2.81, cover: [.095, .15, x < -5 ? 0 : .155] })
+    set.push({ x, w: 1.22, bottom: 3.974, top: 5.923, cover: x < -5 ? [.505, .5] : x ? [.14, .11] : [] })
   }
   wall(-5.66, 5.66, -.152, 7.428, .459, central)
   windows(central, .459)
@@ -237,7 +231,7 @@ export function addHouse(model, { brick, sash }) {
   // The central lead dormer has an arched cap, unlike the hipped dormers
   // already present on the side of the roof.
   box(lead, 0, 8.141, -1.8, 1.68, 1.426, 1.578)
-  casement(0, 7.604, -.977, 1.235, 1.025, 4, 3, panes[1], true)
+  casement(0, 7.604, -.977, 1.235, 1.025, 4, 3, [0, 0, .41], true)
   const cap = []
   for (let i = 0; i <= 32; i++) {
     const angle = i * Math.PI / 32
@@ -252,8 +246,8 @@ export function addHouse(model, { brick, sash }) {
   for (const x of [-5.329, -2.635, 0, 2.635, 5.329]) {
     const end = Math.abs(x) > 5
     south.push({ x, w: end ? 1.227 : 1.145, bottom: end ? .469 : .025, top: end ? 2.745 : 2.804,
-      french: !end, glass: x === 0 ? 0 : x > 0 ? 2 : 1 })
-    south.push({ x, w: 1.218, bottom: 3.514, top: 5.544, blind: end, glass: x === 0 ? 1 : 2 })
+      french: !end, cover: x < -5 || (x > 0 && !end) ? [.50, .51] : [.12, .17] })
+    south.push({ x, w: 1.218, bottom: 3.514, top: 5.544, blind: end, cover: x < 0 ? [.51, .51] : [0, 0, 1] })
   }
   wall(-7.725, 7.884, -.15, 6.014, .169, south)
   windows(south, .169)
