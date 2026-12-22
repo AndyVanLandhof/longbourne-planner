@@ -8,6 +8,7 @@ const eyeHeight = 1.65
 const views = {
   pool: { eye: [3.2, 12.8, -17.8], target: [23.8, .85, -4.4], fov: 66 },
   barnpool: { eye: [5.1, 1.5, -11.58], target: [24, 1.06, -4.4], fov: 59, walk: true },
+  poolwest: { eye: [23, 2.14, 5.6], target: [23, 1.22, -14.6], fov: 79, walk: true },
   poolside: { eye: [18.15, 2.14, 4.15], target: [23.7, 1.16, -5.2], fov: 89, walk: true },
   aerial: { eye: [-43, 62, -109.5], target: [-7, 2.7, -1.5], fov: 43 },
   // The overhead view is rotated to the supplied map, independent of the
@@ -51,7 +52,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
+export const landscapeViews = new Set(['poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'

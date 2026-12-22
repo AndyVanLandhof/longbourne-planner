@@ -25,4 +25,15 @@ export const northRun = [
   [2.4, 20], [.1, 30.6], [-2.7, 38.1], [-4.2, 39.4], [-11.6, 41.8]
 ]
 
+// Follow the return traced from the aerial image so the wall, planting
+// and walking surface all meet the same boundary.
+export const eastBoundary = northRun.filter(([x, z]) => x >= 15 && x <= 34.7 && z > 8).reverse()
+export function fenceAt(x) {
+  for (let i = 1; i < eastBoundary.length; i++) {
+    const [a, z] = eastBoundary[i - 1], [b, end] = eastBoundary[i]
+    if (x >= a && x <= b) return z + (end - z) * (x - a) / (b - a)
+  }
+  return Infinity
+}
+
 export const fenceRuns = [westRun, northRun]

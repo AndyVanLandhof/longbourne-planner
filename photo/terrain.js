@@ -1,3 +1,5 @@
+import { fenceAt } from './fence-route.js'
+
 // Model coordinates in metres, relative to the ground floor. The house axes
 // are rotated about 33° from the north-up overhead reference.
 const { sin, cos, min, max, abs } = Math
@@ -73,7 +75,7 @@ export function level(x, z) {
   // Estimated cut into the rising pasture. The grade meets the back face
   // of the retaining wall, then continues gently uphill to the copse.
   const behind = smooth(x, 31.53, 31.83) * (1 - smooth(x, 85, 125))
-    * smooth(z, -21, -14.5) * (1 - smooth(z, 5.6, 14))
+    * smooth(z, -21, -14.5) * (1 - smooth(z, 9, 17))
   const hillside = 1.42 + .038 * (x - 31.83)
   return pasture + behind * (hillside - pasture) + hanger(n, e) * (ridge - pasture)
 }
@@ -81,7 +83,8 @@ export function level(x, z) {
 // The raised garden slabs in the architect's model sit above the soil.
 // The fence and camera must both stand on the finished turf.
 export function lawnLevel(x, z) {
-  if (x >= 31.83 && z >= -14.77 && z <= 5.83) return level(x, z)
+  if (x >= 31.83 && z >= -14.77 && z <= 9) return level(x, z)
+  if (x >= 15.89 && x < 31.83 && z >= 5.83 && z < fenceAt(x) - .08) return .49
   if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 6.83) return .49
   if (x >= 14.99 && x < 16.19 && z >= -12.21 && z <= -10.06) return -.15 + .64 * smooth(x, 14.99, 16.19)
   return level(x, z)

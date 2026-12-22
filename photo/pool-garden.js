@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { eastBoundary, fenceAt } from './fence-route.js'
 import { project } from './finishes.js'
 
 // Build in the original pool frame, then turn the whole set-out about Y.
@@ -16,7 +17,8 @@ export const pool = {
 }
 export const hedgeRuns = [
   [-14.47, -12.21],
-  [-10.06, 5.61]
+  [-10.06, 5.83],
+  [6.83, fenceAt(15.89) - 0.3]
 ]
 
 // Replace only the raised garden plots and their low retaining walls in
@@ -27,7 +29,7 @@ export function supersededGarden(node) {
   const wall = layer === 'A_WALL_PROP' && type === 'Wall'
   if (!slab && !wall) return false
   const { min, max } = new T.Box3().setFromObject(node)
-  if (slab) return Math.abs(max.y - 0.49) < 0.01 && (min.z > 7.6 || (min.x > 15.8 && max.x > 36 && max.z < 5.6))
+  if (slab) return Math.abs(max.y - 0.49) < 0.01 && (min.z > 7.6 || (min.x > 15.8 && max.x > 36 && max.z < 6.9))
   if (Math.abs(max.y - 0.65) > 0.01) return false
   return (min.z > 7.4 && max.x > 0) || (min.x > 15.8 && min.z > -12.5 && max.z < 6)
 }
@@ -95,12 +97,13 @@ export function addPoolGarden(group, materials) {
       vec3 ray = reflect(normalize(p-cameraPosition),normal * mat3(viewMatrix));
       p.xz = vec2(${originZ}-p.z,p.x-${originX}.0);
       ray.xz = vec2(-ray.z,ray.x);
-      vec2 edge = mix(vec2(16.19,-9.86),vec2(36.27,5.53),step(vec2(0.),ray.xz));
+      vec2 edge = mix(vec2(13.65,-9.86),vec2(36.27,5.53),step(vec2(0.),ray.xz));
       vec2 dist = abs(edge-p.xz)/max(abs(ray.xz),vec2(.0001));
       float h = p.y + min(dist.x,dist.y)*ray.y;
-      bool hedge = ray.z < 0. && dist.y < dist.x;
+      bool west = ray.x > 0. && dist.x <= dist.y;
+      bool hedge = west || (ray.z < 0. && dist.y < dist.x);
       vec3 reflected = mix(vec3(.21,.095,.055),vec3(.68,.88,1.12),smoothstep(2.3,2.5,h));
-      if(hedge) reflected = mix(vec3(.05,.12,.025),vec3(.68,.88,1.12),smoothstep(.59,.66,h));
+      if(hedge) reflected = mix(vec3(.05,.12,.025),vec3(.68,.88,1.12),smoothstep(.59,.66,h-(west ? .47 : 0.)));
       vec3 hut = p + ray * (2.35-p.z)/max(.001,ray.z);
       float dx = abs(hut.x-25.6);
       if(ray.z>0. && dx<3.2 && hut.y<3.65) {
@@ -134,14 +137,35 @@ export function addPoolGarden(group, materials) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
     add(m, new T.TubeGeometry(path, 32, r, 10, false))
   }
-  // Three capped sides. The low southern hedge leaves the stair landing clear.
+  // North retaining wall and east return. The outer brick face follows
+  // the fence, leaving only the radius of the timber posts.
   function wall(x, z, w, d) {
     box(brick, x, 1.05, z, w, 2.6, d)
     box(coping, x, 2.4, z, w + 0.065, 0.1, d + 0.065)
   }
-  wall(16.04, -2.115, 0.3, 15.83)
-  wall(36.42, -2.115, 0.3, 15.83)
-  wall(26.23, 5.68, 20.08, 0.3)
+  const join = originZ - fenceAt(31.83) + 0.38
+  wall((join + 36.57) / 2, 5.68, 36.57 - join, 0.3)
+  const stations = [15.89, ...eastBoundary.map(([x]) => x).filter((x) => x > 15.89 && x < 31.53), 31.53, 31.83]
+  for (let i = 1; i < stations.length; i++) {
+    const a = stations[i - 1],
+      b = stations[i]
+    // Shape each course to the fence bends before projecting the UVs.
+    function strip(material, y, height, inset, thickness) {
+      const g = new T.BoxGeometry(1, height, b - a)
+      const p = g.attributes.position
+      for (let j = 0; j < p.count; j++) {
+        const x = p.getZ(j) < 0 ? a : b
+        const outside = originZ - fenceAt(x) + inset
+        const inside = thickness ? outside + thickness : 16.19
+        p.setXYZ(j, p.getX(j) < 0 ? outside : inside, p.getY(j) + y, x - originX)
+      }
+      g.computeVertexNormals()
+      add(material, g)
+    }
+    strip(brick, 1.05, 2.6, 0.08, 0.3)
+    strip(coping, 2.4, 0.1, 0.05, 0.36)
+    if (b <= 31.53) strip(paving, 0.12, 0.74, 0.38, 0)
+  }
   const { start, end, front, back } = local
   const { deck } = pool
   const x = (start + end) / 2,

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fenceAt } from './fence-route.js'
 import { pool, hedgeRuns, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
 import { woodland } from './woodland.js'
@@ -238,6 +239,8 @@ function terraces(group, model, random) {
   // Retain the garage court return and the lawn beyond the west pool wall.
   block(materials.brick, -8.54, 19.81, 14.48, .2, -.15, .65)
   block(materials.grass, 26.38, -21.46, 20.38, 13.38, .19, .49)
+  // Low box along the west lawn, below a seated sightline.
+  block(hedge, 23.71, -14.62, 15.64, .6, -.23, 1.06)
   for (const [a, b] of hedgeRuns) block(hedge, 15.76, (a + b) / 2, .56, b - a, -.23, .625)
   // Terrace, forecourt, gravel drive with pale edging, and the return to
   // the garage. Retain the original slab beneath the conservatory opening.
@@ -540,9 +543,17 @@ export function createGarden(model) {
         cloud(15.48, y, z, .25, .27, new THREE.Color(0x42571b).multiplyScalar(between(.8, 1.23)))
     }
   }
-  // Flowering borders along the side walls and either side of the pavilion.
+  for (let x = 15.9; x < 31.53; x += .14) {
+    for (const z of [-14.88, -14.62, -14.36])
+      cloud(x, 1.03, z, .29, .18, new THREE.Color(0x537020).multiplyScalar(between(.84, 1.25)))
+    for (const z of [-14.92, -14.32])
+      for (let y = .54; y < 1; y += .18)
+        cloud(x, y + between(-.05, .05), z, .25, .27, new THREE.Color(0x42571b).multiplyScalar(between(.8, 1.23)))
+  }
+  // Flowering borders follow the fence and flank the pavilion.
   for (const [x, z, dx, dz] of [
-    [17.2, -13.94, 13.4, 0], [18.6, 5.08, 12, 0],
+    [16.75, fenceAt(16.75) - 1, 5.15, fenceAt(21.9) - fenceAt(16.75)],
+    [21.9, fenceAt(21.9) - 1, 9, fenceAt(30.9) - fenceAt(21.9)],
     [30.94, -1.2, 0, 5], [30.94, -13, 0, 5]
   ]) {
     border(x, z, dx, dz, false, pool.deck)
