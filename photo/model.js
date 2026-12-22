@@ -93,7 +93,15 @@ export async function createModel(root, bytes, course, artwork = {}) {
   let highlighted = [], plan = false, wood = false, enhanced = false
   let palette, setWeathering, borders, loggia, roofs, accumulation, idle, pass, fence
 
+  let trial,
+    generation = 0
+  const isUltra = () => quality.value === 'ultra' || quality.value === 'photoreal'
+  function inLibrary(camera) {
+    const { x, y, z } = camera.position
+    return x > -3.2 && x < 5 && y > 0 && y < 3.85 && z > -10.4 && z < -3.1
+  }
   function interrupt() {
+    generation++
     clearTimeout(idle)
     cancelAnimationFrame(pass)
     if (fence) renderer.getContext().deleteSync(fence)
@@ -101,8 +109,35 @@ export async function createModel(root, bytes, course, artwork = {}) {
     refining.hidden = true
   }
 
-  function refine(camera) {
-    let i = 0
+  async function refine(camera) {
+    const ticket = generation
+    const tracing = quality.value === 'photoreal' && inLibrary(camera) && !highlighted.length
+    function fallback(error) {
+      console.warn('Library tracing unavailable', error)
+      quality.value = 'ultra'
+      setQuality()
+    }
+    if (tracing && !trial) {
+      refining.hidden = false
+      refining.textContent = 'Preparing library lighting…'
+      try {
+        const { libraryTracer } = await import('./library-tracer.js')
+        if (ticket !== generation) return
+        trial = libraryTracer(renderer, scene, model)
+      } catch (error) {
+        if (ticket === generation) fallback(error)
+        return
+      }
+    }
+    refining.textContent = tracing
+      ? 'Tracing library light…'
+      : quality.value === 'photoreal'
+        ? 'Ultra · outside library'
+        : 'Refining light…'
+
+    let i = 0,
+      strip = 0
+    const strips = 4
     function advance() {
       if (disposed || !stage.clientWidth || !stage.clientHeight || document.hidden) return interrupt()
       // Never queue a whole stack of expensive frames in front of the next
@@ -114,9 +149,23 @@ export async function createModel(root, bytes, course, artwork = {}) {
       }
       if (fence) gl.deleteSync(fence)
       fence = null
-      accumulation ??= refinement(renderer, scene, lighting.sun)
-      if (i === accumulation.count) return interrupt()
-      accumulation.sample(camera, i++)
+      if (tracing) {
+        if (i === trial.count) return interrupt()
+        refining.textContent = 'Tracing library light · ' + (i + 1) + ' / ' + trial.count
+        try {
+          trial.sample(camera, i, strip, strips)
+          if (++strip === strips) {
+            strip = 0
+            i++
+          }
+        } catch (error) {
+          return fallback(error)
+        }
+      } else {
+        accumulation ??= refinement(renderer, scene, lighting.sun)
+        if (i === accumulation.count) return interrupt()
+        accumulation.sample(camera, i++)
+      }
       fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       pass = requestAnimationFrame(advance)
     }
@@ -147,9 +196,9 @@ export async function createModel(root, bytes, course, artwork = {}) {
         if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
       }
       fog.near = Math.max(75, camera.position.y * 1.4)
-      fog.far = fog.near + (quality.value === 'ultra' ? 1910 : enhanced ? 2380 : 1645)
+      fog.far = fog.near + (isUltra() ? 1910 : enhanced ? 2380 : 1645)
       renderer.render(scene, camera)
-      if (!pending && quality.value === 'ultra' && camera.isPerspectiveCamera && !clip.checked) {
+      if (!pending && isUltra() && camera.isPerspectiveCamera && !clip.checked) {
         idle = setTimeout(() => refine(camera), 360)
       }
     })
@@ -238,6 +287,10 @@ export async function createModel(root, bytes, course, artwork = {}) {
   function setQuality() {
     interrupt()
     const enabled = quality.value !== 'standard'
+    if (quality.value !== 'photoreal') {
+      trial?.dispose()
+      trial = null
+    }
     if (quality.value !== 'ultra') {
       accumulation?.dispose()
       accumulation = null
@@ -267,7 +320,9 @@ export async function createModel(root, bytes, course, artwork = {}) {
       surroundings()
       resize()
     }
-    const ultra = quality.value === 'ultra'
+    model.getObjectByName('Library details').visible = quality.value === 'photoreal'
+    renderer.shadowMap.needsUpdate = true
+    const ultra = isUltra()
     lighting.setEnhanced(enabled, ultra)
     setWeathering(enabled, ultra)
     reflections.setEnhanced(enabled, ultra)
@@ -347,6 +402,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     nav?.dispose()
     clearSelection()
     cancelAnimationFrame(pending)
+    trial?.dispose()
     accumulation?.dispose()
     lighting?.sun.shadow.dispose()
     model?.traverse(n => { if (n.isSpotLight) n.shadow.dispose() })
@@ -402,12 +458,25 @@ export async function createModel(root, bytes, course, artwork = {}) {
     scene.add(model)
     nav = navigation(root, { on, schedule, pick, inspect, clear: clearSelection, reset, onPlace })
     const ultra = quality.querySelector('[value=ultra]')
-    ultra.disabled = !(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))
+    ultra.disabled = !(
+      renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')
+    )
+    const photo = quality.querySelector('[value=photoreal]')
+    photo.disabled = ultra.disabled || !renderer.extensions.has('EXT_color_buffer_float')
+    if (photo.disabled && quality.value === 'photoreal') quality.value = 'ultra'
     if (ultra.disabled) {
       ultra.textContent = 'Ultra unavailable'
-      if (quality.value === 'ultra') quality.value = 'high'
+      if (isUltra()) quality.value = 'high'
     }
-    on(quality, 'change', () => { setQuality(); canvas.focus({ preventScroll: true }) })
+    on(quality, 'change', () => {
+      if (
+        quality.value === 'photoreal' &&
+        (!inLibrary(nav.camera) || clip.checked || !nav.camera.isPerspectiveCamera)
+      )
+        nav.setView('sitting')
+      setQuality()
+      canvas.focus({ preventScroll: true })
+    })
     observer = new ResizeObserver(resize)
     observer.observe(stage)
     on(document, 'visibilitychange', schedule)

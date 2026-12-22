@@ -9,6 +9,7 @@ await build({
   entryPoints: ['photo/view.js'], outdir: 'dist/photo', bundle: true, splitting: true,
   format: 'esm', minify: true, target: 'es2020', loader: { '.html': 'text', '.css': 'text', '.svg': 'text', '.hdr': 'file' },
   banner: { js: '/*\nMeshoptimizer decoder · Copyright (C) 2016-2022, by Arseny Kapoulkine\n'
-    + await readFile('node_modules/three/LICENSE', 'utf8') + '*/' },
+    + await readFile('node_modules/three/LICENSE', 'utf8') + '\nthree-mesh-bvh\n'
+    + await readFile('node_modules/three-mesh-bvh/LICENSE', 'utf8') + '*/' },
   logLevel: 'info',
 });

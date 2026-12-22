@@ -444,6 +444,7 @@ export function optionA(course, samples = {}) {
   const glow = (x, y, z, w, h, angle = 0) =>
     add(new T.PlaneGeometry(w, h).rotateY(angle).toNonIndexed(), shelfGlow, x, y, z)
   const spines = [wine, green, walnut, oat, moss, iron, hide]
+  const bindings = []
   for (let i = 0; i < 8; i++) {
     const x = -0.86 + i * 0.774
     cabinet(oak, x, 0.33, -3.43, 0.77, 0.64)
@@ -461,6 +462,7 @@ export function optionA(course, samples = {}) {
         for (let j = 0; j < 10; j++) {
           const h = 0.2 + rand() * 0.155
           box(spines[Math.floor(rand() * 7)], x - 0.322 + j * 0.068, y + h / 2 + 0.021, -3.45, 0.062, h, 0.242)
+          bindings.push([x - 0.322 + j * 0.068, y + 0.021, h])
           if (j % 2) box(brass, x - 0.322 + j * 0.068, y + 0.084, -3.574, 0.051, 0.009, 0.006)
         }
     }
@@ -516,6 +518,91 @@ export function optionA(course, samples = {}) {
   }
   for (let i = 0; i < 3; i++) box(spines[i], 2.14, 0.492 + 0.035 * i, -5.89, 0.25, 0.034, 0.17, 0.005, 0.13 * i)
   flush('Sitting room')
+
+  // A separate layer keeps the original Ultra view available for comparison.
+  // Use the book positions above so tooling never floats in an empty cubby.
+  const previousSeed = seed
+  const gilt = mat(0xc9a672, { metalness: 0.42, roughness: 0.46 })
+  const paper = mat(0xe1cca3)
+  for (const [x, y, h] of bindings) {
+    const binding = rand() > 0.48 ? gilt : paper
+    const line = y + h * 0.76
+    box(binding, x, line, -3.573, 0.046, 0.004, 0.004)
+    box(binding, x, line - 0.029, -3.573, 0.046, 0.003, 0.004)
+    for (let k = 0; k < 4; k++)
+      box(binding, x, line - 0.008 - k * 0.0045, -3.574, 0.018 + rand() * 0.019, 0.002, 0.003)
+    if (rand() > 0.54) box(gilt, x, y + 0.035, -3.574, 0.053, 0.005, 0.003)
+    box(paper, x, y + h, -3.445, 0.054, 0.002, 0.223)
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = -0.86 + i * 0.774
+    for (const sign of [-1, 1]) {
+      box(oak, x + sign * 0.321, 0.33, -3.75, 0.048, 0.59, 0.028)
+      box(oak, x, 0.33 + sign * 0.267, -3.75, 0.595, 0.055, 0.028)
+    }
+    box(dark, x, 0.659, -3.7, 0.756, 0.015, 0.052)
+  }
+  box(walnut, 1.86, 2.79, -3.422, 6.375, 0.055, 0.61, 0.014)
+  box(oak, 1.86, 2.832, -3.438, 6.43, 0.045, 0.665, 0.012)
+  // Turned walnut tabletop, with a small round-over at both arrises.
+  const top = new T.LatheGeometry(
+    [
+      [0, 0.38],
+      [0.408, 0.38],
+      [0.43, 0.389],
+      [0.44, 0.404],
+      [0.44, 0.461],
+      [0.431, 0.476],
+      [0, 0.476]
+    ].map(([r, h]) => new T.Vector2(r, h)),
+    80
+  )
+  top.scale(1, 1, 1.79)
+  const { position, uv } = top.attributes
+  for (let j = 0; j < position.count; j++)
+    uv.setXY(j, position.getZ(j) * 0.54, position.getX(j) * 0.95 + position.getY(j))
+  add(top.toNonIndexed(), walnut, 2.15, 0, -5.55)
+  for (let j = 0; j < 3; j++) box(paper, 2.14, 0.493 + j * 0.035, -5.89, 0.242, 0.023, 0.172, 0.002, 0.13 * j)
+  const bowl = new T.LatheGeometry(
+    [
+      [0.002, 0],
+      [0.062, 0],
+      [0.099, 0.046],
+      [0.102, 0.062],
+      [0.096, 0.063],
+      [0.087, 0.049],
+      [0.047, 0.016],
+      [0, 0.016]
+    ].map(([r, h]) => new T.Vector2(r, h)),
+    40
+  )
+  add(bowl.toNonIndexed(), brass, 2.369, 0.477, -5.724)
+  // Follow the rounded perimeter of each seat with a narrow linen welt.
+  const welt = fabric(0xc6ac91)
+  for (const [x, dir] of [
+    [0.49, 1],
+    [3.82, -1]
+  ]) {
+    for (let seat = -1; seat <= 1; seat++) {
+      const points = []
+      for (let corner = 0; corner < 4; corner++)
+        for (let j = 0; j <= 6; j++) {
+          const a = ((corner + j / 6) * PI) / 2
+          points.push(
+            new T.Vector3(
+              Math.sign(Math.cos(((corner + 0.5) * PI) / 2)) * 0.31 + 0.076 * Math.cos(a),
+              0,
+              Math.sign(Math.sin(((corner + 0.5) * PI) / 2)) * 0.244 + 0.076 * Math.sin(a)
+            )
+          )
+        }
+      const seam = new T.TubeGeometry(new T.CatmullRomCurve3(points, true), 72, 0.004, 5, true)
+      add(seam.toNonIndexed(), welt, x + dir * 0.09, 0.492, -5.56 + seat * 0.645)
+    }
+  }
+  flush('Library details')
+  group.children.at(-1).visible = false
+  seed = previousSeed
   box(walnut, 0.9, 0.78, -9.42, 1.8, 0.085, 0.77, 0.034)
   for (const x of [0.14, 1.66]) for (const z of [-9.69, -9.14]) box(walnut, x, 0.39, z, 0.056, 0.76, 0.056)
   box(hide, 0.9, 0.49, -8.55, 0.57, 0.14, 0.55, 0.06)

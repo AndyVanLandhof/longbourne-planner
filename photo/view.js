@@ -56,6 +56,10 @@ export function mount(host, api, activation) {
   } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
     $('quality').value = 'high';
   }
+  if (initial === 'photoreal') {
+    $('quality').value = 'photoreal';
+    room = jump = 'sitting';
+  }
   const walk = initial?.match(/^walk-([a-z]+)$/)?.[1];
   if (Object.hasOwn(rooms, walk)) room = jump = walk;
   if (Object.hasOwn(rooms, initial)) { mode = 'interiors'; room = initial; }
