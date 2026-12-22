@@ -407,8 +407,9 @@ export function finishes(model, swatches = {}) {
         compile.call(material, shader, renderer)
         shader.uniforms.weathered = enabled
         shader.uniforms.ultraFinish = ultra
+        shader.uniforms.houseBrick = { value: name === 'brick' || name === 'loggia' }
         shader.uniforms.patina = { value: noise }
-        shader.fragmentShader = 'uniform bool weathered, ultraFinish; uniform sampler2D patina;\n' +
+        shader.fragmentShader = 'uniform bool weathered, ultraFinish, houseBrick; uniform sampler2D patina;\n' +
           shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
           if (weathered) {
@@ -422,7 +423,10 @@ export function finishes(model, swatches = {}) {
             if (ultraFinish) {
               vec3 albedo = diffuseColor.rgb;
               float grey = dot(albedo, vec3(.27,.61,.12));
-              diffuseColor.rgb = mix(albedo, vec3(grey), .24);
+              // Deepen the red clay in afternoon light. Leave the pale lime
+              // joints, plaster returns and blue-black headers distinct.
+              float clay = houseBrick ? smoothstep(.12, .53, (albedo.r - albedo.g) / max(albedo.r, .01)) : 0.;
+              diffuseColor.rgb = mix(albedo, vec3(grey), .24 - .11 * clay) * (1. - .44 * clay);
               float rain = texture2D(patina, at * vec2(6.,.53)).r;
               mineral += .19 * (rain - .5) - .23 * base;
             }
