@@ -1,10 +1,12 @@
+import { variation } from './samples.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The barn already has overlapping individual tiles in the export. Only the
 // plain pitched planes on the existing buildings need courses drawn on them.
 // Both get the same fired clay, dark weathering and small islands of lichen.
-function clayMaps(courses) {
+function clayMaps(courses, sample) {
+  const detail = variation(sample)
   const size = courses ? 1024 : 512
   const colour = new Uint8ClampedArray(size * size * 4)
   const relief = new Uint8ClampedArray(colour.length)
@@ -41,7 +43,7 @@ function clayMaps(courses) {
         if (up > .035 && up < .125) shade *= 1.29
         height = 42 + face * (38 * lap + 106 * (1 - up) + 65 * joint)
       }
-      const wear = 44 * patch + 29 * stain + 28 * grit
+      const wear = .53 * detail(x*.21,y*.16) + 31 * patch + 29 * stain + 28 * grit
       const i = (y * size + x) * 4
       colour[i] = (102 + wear + firing + 48 * lichen) * shade
       colour[i + 1] = (62 + .75 * wear + .42 * firing + 68 * lichen) * shade
@@ -135,7 +137,7 @@ function roofTrim() {
   return group
 }
 
-export function roofDetails(model) {
+export function roofDetails(model, sample) {
   const group = roofTrim()
   const materials = new Set()
   model.traverse(node => {
@@ -144,7 +146,7 @@ export function roofDetails(model) {
   const textures = [...materials].map(material => {
     const { map, bumpMap, roughnessMap, bumpScale } = material
     const original = { map, bumpMap, roughnessMap, bumpScale }
-    return { material, original, upgraded: clayMaps(material.name === 'tiles') }
+    return { material, original, upgraded: clayMaps(material.name === 'tiles', sample) }
   })
   group.visible = false
   return {

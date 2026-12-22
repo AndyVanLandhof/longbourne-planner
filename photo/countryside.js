@@ -155,17 +155,17 @@ export function countryside({ tree, cloud, woods, branch }) {
   function crown(x, z, h, spread, distant) {
     const y = level(x, z)
     const tone = new THREE.Color(leaf[Math.floor(random() * leaf.length)])
-    const count = distant ? 3 : 6
+    const count = distant ? 5 : 9
     if (!distant) {
       shade(x, z, spread * .66, '#131f0ae8')
       shade(x + .47 * h, z + .58 * h, spread * .79, '#2029109a')
       branch(new THREE.Vector3(x, y - .35, z), new THREE.Vector3(x, y + .7 * h, z), h * .026)
     }
     for (let i = 0; i < count; i++) {
-      const a = random() * PI * 2, r = spread * (.29 - i * .24 / count)
+      const a = random() * PI * 2, r = spread * (.37 - i * .28 / count)
       const light = .58 + .55 * i / count - .16 * (sin(a) + cos(a))
       cloud(x + r * cos(a), y + h * (.46 + .39 * i / count), z + r * sin(a),
-        spread * .81, h * .76, tone.clone().multiplyScalar(light), woods, distant ? 2 : 4)
+        spread * .63, h * .54, tone.clone().multiplyScalar(light), woods, distant ? 2 : 4)
     }
   }
   // The small lobe on the near edge joins the denser main block to the north.
@@ -174,7 +174,7 @@ export function countryside({ tree, cloud, woods, branch }) {
       const u = x + random() * 5, v = z + random() * 5
       if (!insideCopse(u, v)) continue
       const h = 10 + 6 * random() + 2 * cos(u / 11) + 1.2 * sin(v / 5)
-      if (u < 72 && random() < .22) tree(u, v, h)
+      if (u < 78 && random() < .36) tree(u, v, h)
       else crown(u, v, h, 8.8 + random() * 5, false)
     }
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { courtEdge, driveOffset, level } from './terrain.js'
+import { woodland } from './woodland.js'
 import { addForecourt } from './forecourt.js'
 import { addBoundary } from './boundary.js'
 import { addWillow } from './willow.js'
@@ -136,8 +137,8 @@ function ground(model, fieldMap) {
     const bounds = new THREE.Box3().setFromObject(mesh)
     if (bounds.min.y < -2) lower.union(bounds)
   })
-  const coords = (lo, hi) => {
-    const values = new Set([courtEdge, -24.1, -23.7, 5, 10])
+  const coords = (lo, hi, edges) => {
+    const values = new Set([...edges, courtEdge, -24.1, -23.7, 5, 10])
     // Keep the terrain fine near buildings and road edges. Further out,
     // the mesh only has to carry the valley contours and distant crest.
     for (let i = 0; i <= 2600; i += i < 126 ? 2 : i < 290 ? 5 : i < 1100 ? 12 : 55) {
@@ -147,7 +148,7 @@ function ground(model, fieldMap) {
     if (lo < hi) { values.add(lo); values.add(hi) }
     return [...values].sort((a, b) => a - b)
   }
-  const xs = coords(lower.min.x, lower.max.x), zs = coords(lower.min.z, lower.max.z)
+  const xs = coords(lower.min.x, lower.max.x, [7.575,9.725]), zs = coords(lower.min.z, lower.max.z, [.65,5.67])
   const positions = [], uv = [], indices = []
   // The flat and sloping sections share turf UVs with the existing grass.
   const vertex = (x, y, z) => {
@@ -159,6 +160,7 @@ function ground(model, fieldMap) {
     vertex(x, level(x, z), z)
     if (j >= zs.length - 1 || i >= xs.length - 1) return
     if (x >= lower.min.x && x < lower.max.x && z >= lower.min.z && z < lower.max.z) return
+    if (x >= 7.575 && x < 9.725 && z >= .65 && z < 5.67) return // spa basin
     indices.push(k, l, k + 1, k + 1, l, l + 1)
   }))
   const geometry = new THREE.BufferGeometry()
@@ -372,8 +374,14 @@ export function createGarden(model) {
     pos.quaternion.setFromUnitVectors(up, dir.normalize())
     bark(new THREE.Color(0x59432c).multiplyScalar(between(0.68, 1.2)))
   }
+  const mature = woodland(group)
   function tree(x, z, h, flowering = false) {
     const y = x > 16 && x < 37 && Math.abs(z) < 28 ? 0.49 : level(x, z)
+    if (!flowering && h >= 5) {
+      mature.grow(x,y,z,h)
+      contact(x,y,z,h*.93)
+      return
+    }
     const tone = new THREE.Color(flowering ? 0xffeddc : [0x829341, 0x9ca448, 0x759554, 0x658a38][Math.floor(random() * 4)])
     const base = new THREE.Vector3(x, y - 0.2, z)
     const trunk = new THREE.Vector3(x + between(-0.04, 0.04) * h, y + h * between(0.18, 0.29), z)
@@ -519,6 +527,7 @@ export function createGarden(model) {
   addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen })
   addWillow(group, contact, cloud)
   addForecourt(group, contact)
+  mature.build()
   batches.forEach(draw => draw())
   return group
 }

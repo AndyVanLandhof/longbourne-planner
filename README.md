@@ -30,11 +30,15 @@ Twelve built-in finishes are drawn procedurally in the browser (oak, walnut, lim
 
 Open `/#photo` and sign in. On first use, select the original BIMx export dated 1 August 2025 or use the private activation link. The browser can derive the key from the file without uploading the file. The planner saves a sealed copy of the key in Blob for other signed-in devices. Keep activation links private. Their fragments contain the key to the encrypted assets. The ordinary `/#photo` link is safe to bookmark.
 
-**Live 3D** opens on an aerial view of the architect's August 2025 pool scheme. The spring garden and finishes are illustrative. The original model is read-only. Use the planner's Plan and 3D tabs for the current layout and furniture.
+**Live 3D** opens on an aerial view with the owners’ Option A interior in the August 2025 shell. The walkthrough is a fixed interpretation of the supplied plan and room illustrations. Changes in the editable Plan and 3D tabs stay separate. The original BIMx file stays intact.
+
+Choose **Interiors**, then **Walk here**, or select a destination under **Option A · Walk** in Live 3D. Bookmark [the sitting room](https://longbourne-planner.vercel.app/#photo/walk-sitting), [the golf simulator](https://longbourne-planner.vercel.app/#photo/walk-golf) or [the spa](https://longbourne-planner.vercel.app/#photo/walk-spa). All eight rooms use the same scene and eye-level controls.
+
+The viewer hides the old changing-room partitions, sanitaryware and pool fittings, spans the former pool with a floor, and models a recessed spa beside new full-height glazing. The glass, stair guard, pool depth, door openings, furnishings, lighting and planting are illustrative. The geometry does not establish structural feasibility, club clearance or building regulation compliance. The indoor light uses estimated sky visibility and fixed spotlights, and the water reflection approximates the window. For the masonry, tiles, wood and furnishings the viewer samples small areas of the protected Spring illustrations in memory. The simulator displays a static fairway from the golf illustration.
 
 The **Quality** menu beside the viewpoint keeps the same camera, finish and model as you switch. Open the West lawn in [Standard](https://longbourne-planner.vercel.app/#photo/standard), [High](https://longbourne-planner.vercel.app/#photo/high) or [Ultra](https://longbourne-planner.vercel.app/#photo/ultra) to compare it with the [Spring illustration](https://longbourne-planner.vercel.app/#photo/lawn).
 
-- **Standard** keeps the original rendering and is the default for touch devices and less powerful computers.
+- **Standard** uses simpler finishes and is the default for touch devices and less powerful computers.
 - **High** adds spring lighting, more detailed planting, glazing, roof trim, weathered masonry and furnishings under the loggia. This is the usual desktop setting.
 - **Ultra** uses lower afternoon sunlight, a filmic tone curve, stronger window reflections, weathered finishes and a striped west lawn even while moving. Stop for a moment to see eight samples of the view and the afternoon sun blended together, with extra contact shading. Moving again interrupts refinement. Plan, elevations and cuts stay single-pass. Ultra needs WebGL 2 with floating-point colour buffers. All rendering runs locally in the browser.
 
@@ -48,7 +52,7 @@ Choose **Barn & loggia** or **Barn doors** and switch between **Brick & flint** 
 
 For the existing house, choose **East entrance**, **From the drive**, **South terrace** or **Cottage & garages**. The architect supplied plain context walls in those areas. **House details** adds the entrances, windows, joinery and roof details estimated from photographs. These are exterior visualisations only. Switch them off to inspect the original walls. For a closer view, choose **West bay windows** or **French doors**. House details also shows gathered curtains and Roman blinds set back from the glass. The room glimpses and fabric are simulated within the windows because the existing house is a shell in the BIMx export. The proposed barn glazing remains transparent.
 
-**Landscape** adds the garden, drive and surrounding countryside. The glass reflects a panorama captured from that landscape when the model opens. Reflections change with your viewing angle, with approximate positions for nearby objects. Both overlays hide in Plan and when cutting the model. These settings are local to the viewer and never change a saved design.
+**Landscape** adds the garden, drive and surrounding countryside. The oak, elm and beech specimens have illustrative locations, with lighter foliage clusters for the distant woodland. The glass reflects a panorama captured from that landscape when the model opens. Reflections change with your viewing angle, with approximate positions for nearby objects. Both overlays hide in Plan and when cutting the model. These settings are local to the viewer and never change a saved design.
 
 Choose **East car park** for the dark grey Range Rover Velar, black Porsche Macan GTS, silver Land Rover Discovery and cream MINI Cooper. **Poodle on terrace** looks back at the seated black poodle facing west. Click a car or the dog to identify it, or double-click to focus on it. The models are illustrative and the plates show model names.
 

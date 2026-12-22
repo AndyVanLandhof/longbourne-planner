@@ -33,7 +33,16 @@ export function mount(host, api, activation) {
   root.innerHTML = '<style>' + css + '</style>' + layout;
   const $ = id => root.getElementById(id);
   const image = $('scene'), frame = $('frame'), model = $('model');
-  const photos = new Map();
+  const photos = new Map(), illustrations = new Map();
+  // The model and gallery share the same decoded asset source in this mount.
+  function illustration(name) {
+    if (!illustrations.has(name)) {
+      illustrations.set(name, readAsset(key, name)
+        .then(data => new Blob([data], { type: 'image/webp' }))
+        .catch(error => { illustrations.delete(name); throw error; }));
+    }
+    return illustrations.get(name);
+  }
   const roomNames = Object.keys(rooms);
   const picker = $('room-picker'), dialog = $('room-dialog');
   let key, viewer, mode = 'model', scene = 'garden', room = roomNames[0], opening, loading3D, jump;
@@ -47,6 +56,8 @@ export function mount(host, api, activation) {
   } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
     $('quality').value = 'high';
   }
+  const walk = initial?.match(/^walk-([a-z]+)$/)?.[1];
+  if (Object.hasOwn(rooms, walk)) room = jump = walk;
   if (Object.hasOwn(rooms, initial)) { mode = 'interiors'; room = initial; }
   if (Object.hasOwn(scenes, initial)) { mode = 'gallery'; scene = initial; }
 
@@ -91,10 +102,23 @@ export function mount(host, api, activation) {
   }
 
   async function loadModel() {
-    const [{ createModel }, packed] = await Promise.all([import('./model.js'), readAsset(key, 'model')]);
-    const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const bytes = await new Response(stream).arrayBuffer();
-    return createModel(model, bytes);
+    // Reuse the protected illustrations for small material samples. A
+    // missing illustration must never prevent the 3D shell from opening.
+    const artwork = {};
+    async function sample(name) {
+      try {
+        const blob = await illustration(name);
+        artwork[name] = await createImageBitmap(blob, {imageOrientation: name === 'golf' ? 'flipY' : 'none'});
+      } catch { /* Procedural fallback */ }
+    }
+    const [{ createModel }, packed] = await Promise.all([import('./model.js'), readAsset(key, 'model'),
+      ...['golf','doorway','garden','study','sitting','spa'].map(sample)]);
+    try {
+      const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return await createModel(model, await new Response(stream).arrayBuffer(), artwork.golf, artwork);
+    } finally {
+      for (const [name,bitmap] of Object.entries(artwork)) if (name !== 'golf') bitmap.close()
+    }
   }
   async function display() {
     if (!key) return;
@@ -128,14 +152,14 @@ export function mount(host, api, activation) {
       notice('Opening ' + title.toLowerCase() + '…');
       let url;
       try {
-        const data = await readAsset(key, name);
-        url = URL.createObjectURL(new Blob([data], { type: 'image/webp' }));
+        url = URL.createObjectURL(await illustration(name));
         const preload = new Image();
         preload.src = url;
         await preload.decode();
         if (photos.has(name)) URL.revokeObjectURL(url);
         else photos.set(name, url);
       } catch {
+        illustrations.delete(name);
         if (url) URL.revokeObjectURL(url);
         if (current()) notice('The illustration could not open', 'Check your connection and try again.', 'retry');
         return;
@@ -144,7 +168,8 @@ export function mount(host, api, activation) {
     if (!current()) return;
     $('caption').textContent = title;
     $('credit').textContent = inside ? 'Option A · AI illustration' : 'AI illustration · Proposed finishes and planting';
-    $('jump').hidden = $('spring-nav').hidden = inside;
+    $('jump').textContent = inside ? 'Walk here →' : 'Explore this view in 3D →';
+    $('spring-nav').hidden = inside;
     $('open-plan').hidden = $('room-nav').hidden = !inside;
     picker.value = room;
     image.alt = alt;
@@ -199,7 +224,7 @@ export function mount(host, api, activation) {
   $('still').onclick = () => { mode = 'gallery'; jump = null; open(); };
   $('interiors').onclick = () => { mode = 'interiors'; jump = null; open(); };
   $('jump').onclick = () => {
-    jump = { garden: 'aerial', lawn: 'lawn', doorway: 'doors' }[scene];
+    jump = mode === 'interiors' ? room : { garden: 'aerial', lawn: 'lawn', doorway: 'doors' }[scene];
     mode = 'model';
     open();
   };

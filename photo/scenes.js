@@ -5,7 +5,7 @@ export const scenes = {
 };
 
 // These represent the owners' Option A, which has a different layout from
-// the archived BIMx pool scheme. Only the exterior stills have a 3D jump.
+// the archived BIMx pool scheme. Room IDs also select live walk cameras.
 export const rooms = {
   sitting: ['Sitting room', 'Linen sofas and an oval walnut table facing a library wall beneath exposed oak trusses'],
   study: ['Study', 'A writing desk at the arched garden doors, looking past the seating area to the lawn'],

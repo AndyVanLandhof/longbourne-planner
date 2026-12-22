@@ -289,7 +289,7 @@ export function project(mesh, kind, inside) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
 }
 
-export function finishes(model) {
+export function finishes(model, swatches = {}) {
   model.updateMatrixWorld(true)
   const surfaces = new Map()
   const tint = (name, color, extra = {}) => {
@@ -453,7 +453,7 @@ export function finishes(model) {
         }
         const [colour, height] = kind === 'gable'
           ? [gableMap('map', detailed), gableMap('bumpMap', detailed)]
-          : masonrySwatch(kind, random, surface)
+          : masonrySwatch(kind, random, surface, swatches[kind])
         if (kind !== 'arch') {
           // The inner leaves sample the same plaster patch at 1.5× resolution.
           for (const [ctx, tint] of [[colour, '#e9dfcd'], [height, '#80eb00']]) {

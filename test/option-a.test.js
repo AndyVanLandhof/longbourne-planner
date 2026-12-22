@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { BoxGeometry, Group, Mesh, Raycaster, Vector3 } from 'three'
+import { clearPoolScheme, optionA } from '../photo/option-a.js'
+import { rooms } from '../photo/scenes.js'
+import { navigation } from '../photo/navigation.js'
+import { walkingLevel } from '../photo/terrain.js'
+
+test('the pool retrofit retains the shell, basement staircase and loggia furnishings', () => {
+  const model = new Group()
+  function element(layer, guid, x = 0, z = 0) {
+    const mesh = new Mesh(new BoxGeometry())
+    mesh.position.set(x, 0.5, z)
+    mesh.userData = { layer, guid }
+    model.add(mesh)
+    return mesh
+  }
+  const retained = [
+    element('A_WALL_PROP', '89A52D34'),
+    element('A_STAIRS'),
+    element('A_INTERNAL FURNITURE', '', -6, -3)
+  ]
+  const replaced = [
+    element('A_POND'),
+    element('A_SANITARYWARE'),
+    element('A_INTERNAL FURNITURE', '', 6, 2),
+    element('A_WALL_PROP', '580320E3')
+  ]
+  clearPoolScheme(model)
+  for (const n of retained) assert.ok(n.visible)
+  for (const n of replaced) assert.ok(!n.visible)
+})
+
+test('each illustration has an eye-level Walk viewpoint and a menu entry', async (t) => {
+  const markup = await readFile(new URL('../photo/view.html', import.meta.url), 'utf8')
+  const nodes = new Map()
+  const root = {
+    querySelector(id) {
+      if (!nodes.has(id)) nodes.set(id, { dataset: {}, clientWidth: 1200, clientHeight: 800 })
+      return nodes.get(id)
+    },
+    querySelectorAll: () => []
+  }
+  globalThis.window = {}
+  globalThis.document = {}
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.matchMedia
+  })
+  root.querySelector('#planting').checked = true
+  const nav = navigation(root, { on() {}, schedule() {}, clear() {}, onPlace() {} })
+  for (const name of Object.keys(rooms)) {
+    assert.ok(markup.includes('<option value="' + name + '">'), name)
+    nav.setView(name)
+    assert.equal(root.querySelector('#viewpoint').value, name)
+    assert.equal(root.querySelector('#model-stage').dataset.mode, 'walk')
+    const { x, y, z } = nav.camera.position
+    assert.equal(y, walkingLevel(x, z) + 1.65)
+  }
+  nav.dispose()
+})
+
+test('the hall bridges the old pool, the simulator sits on the ground floor and the spa has a recessed basin', (t) => {
+  const ctx = {
+    fillRect() {},
+    strokeRect() {},
+    beginPath() {},
+    moveTo() {},
+    quadraticCurveTo() {},
+    stroke() {},
+    createRadialGradient: () => ({ addColorStop() {} })
+  }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => {
+    delete globalThis.document
+  })
+  const model = optionA()
+  model.updateMatrixWorld()
+  function down(x, z) {
+    const cast = new Raycaster(new Vector3(x, 1.65, z), new Vector3(0, -1, 0))
+    return cast.intersectObject(model).filter((h) => !h.object.material.isMeshBasicMaterial)
+  }
+  assert.ok(Math.abs(down(-0.84, -4.86)[0].point.y - 0.02) < 0.001)
+  assert.equal(down(-3.6, 4.45)[0].object.parent.name, 'Golf simulator')
+  const pool = down(8.8, 3)
+  assert.ok(pool[0].object.material.transparent)
+  assert.ok(Math.abs(pool[0].point.y) < 0.02)
+  assert.ok(pool.some((hit) => hit.point.y < -1))
+  assert.equal(model.children.filter((node) => node.isSpotLight && node.castShadow).length, 2)
+})

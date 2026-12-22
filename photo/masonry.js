@@ -1,3 +1,4 @@
+import { variation } from './samples.js'
 // Open piers and fascia, rear glazed wall and the narrow band above it.
 const loggiaWalls = new Set(['804D5C41', 'A2A4366F', 'CFCBF93A'])
 export const isLoggiaWall = guid => loggiaWalls.has(guid?.slice(0, 8))
@@ -32,7 +33,8 @@ function field(random, width, height) {
   }
 }
 
-export function masonrySwatch(kind, random, surface) {
+export function masonrySwatch(kind, random, surface, sample) {
+  const detail = variation(sample)
   const stone = kind === 'flint', arch = kind === 'arch'
   // 480 pixels per metre. The arch UVs use a metre high repeat.
   const width = 1296, height = arch ? 480 : 864
@@ -113,6 +115,9 @@ export function masonrySwatch(kind, random, surface) {
         depth = 119 + 57 * clamp(edge / 1.4) + block.depth * 31 + sand * .42 - fold * .54 + fleck * .45
         roughness = 206 + 19 * block.angle - fleck * .2
       }
+      const grainDetail = stone ? detail(x*.45, y*.4)*.54 : detail(x*.36, y*.26)*.29
+      shade += grainDetail
+      depth += grainDetail*.53
       const mortar = sand - shadow
       rgb[i] = mix(201 + mortar, mix(red, 225, rim) + shade, face)
       rgb[i + 1] = mix(182 + mortar, mix(green, 214, rim) + shade, face)

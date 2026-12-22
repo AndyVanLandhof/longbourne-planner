@@ -51,7 +51,8 @@ function bake(model, garden) {
     const data = owner?.userData
     // Exclude switchable facade details as well as plants. Grilles, panes
     // and fine mullions would turn windows into solid walls at this scale.
-    if (data?.tree || (hasElements && !structure.has(data?.type))) return
+    const interior = mesh.parent?.parent?.name === 'Option A'
+    if (data?.tree || (hasElements && !interior && !structure.has(data?.type))) return
     const { index, attributes: { position } } = mesh.geometry
     const n = index ? index.count : position.count
     transform.multiplyMatrices(grid, mesh.matrixWorld)
@@ -65,7 +66,24 @@ function bake(model, garden) {
 
   // Two separable tent filters. The second pass widens the first. Flattened
   // rows can wrap only within the three-cell border faded out in the shader.
-  const data = new Uint8Array(count * 2)
+  // Diffuse daylight entering the building from the sky. Propagate a
+  // broad cone down through openings, with a small transmission floor
+  // for the indirect light that bounces back from the surrounding rooms.
+  const data = new Uint8Array(count * 4)
+  const plane = width * height
+  for (let y=height-1; y>=0; y--) {
+    for (let z=0; z<depth; z++) for (let x=0; x<width; x++) {
+      const i=x+y*width+z*plane
+      const up=i+width
+      let sky=255
+      if (y<height-1 && x>1 && x<width-2 && z>1 && z<depth-2) {
+        sky=.2*(scratch[up]+scratch[up-2]+scratch[up+2]+scratch[up-plane*2]+scratch[up+plane*2])
+      }
+      scratch[i]=density[i] ? 0 : Math.round(sky)
+      data[4*i+2]=scratch[i]
+    }
+  }
+  scratch.fill(0)
   let src = density, dst = scratch
   for (let channel = 0; channel < 2; channel++) {
     for (const stride of [1, width, width * height]) {
@@ -75,10 +93,10 @@ function bake(model, garden) {
       }
       const swap = src; src = dst; dst = swap
     }
-    for (let i = 0; i < count; i++) data[2 * i + channel] = src[i]
+    for (let i = 0; i < count; i++) data[4 * i + channel] = src[i]
   }
   const texture = new THREE.Data3DTexture(data, width, height, depth)
-  texture.format = THREE.RGFormat
+  texture.format = THREE.RGBAFormat
   texture.magFilter = texture.minFilter = THREE.LinearFilter
   texture.needsUpdate = true
   return texture
@@ -96,7 +114,8 @@ const shade = `
     float contact = texture(aoField, (cell + 1.8 * dir) / aoSize).r;
     float broad = texture(aoField, (cell + 3.6 * dir) / aoSize).g;
     float blocked = 0.82 * max(0.0, contact - 0.08) + 1.12 * max(0.0, broad - 0.045);
-    float visibility = 1.0 - weight * min(0.72, blocked);
+    float sky = texture(aoField, (cell + 1.6 * dir) / aoSize).b;
+    float visibility = (1.0 - weight * min(0.76, blocked)) * mix(1., .73 + .27 * sky, weight);
     reflectedLight.indirectDiffuse *= visibility;
     reflectedLight.indirectSpecular *= visibility;
   }

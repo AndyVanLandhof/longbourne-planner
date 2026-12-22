@@ -13,6 +13,8 @@ import { refinement } from './refinement.js'
 import { springBorders } from './borders.js'
 import { dressLoggia } from './loggia.js'
 import { roofDetails } from './roofs.js'
+import { samples } from './samples.js'
+import { clearPoolScheme, optionA } from './option-a.js'
 import { springSky } from './sky.js'
 import { navigation, landscapeViews } from './navigation.js'
 import skyURL from './immenstadter_horn_1k.hdr'
@@ -54,25 +56,26 @@ function afternoon(scene, renderer, sky) {
       sun.shadow.normalBias = (enabled ? 62 : 80) / resolution
       fill.intensity = enabled ? .38 : .85
       if (sky) scene.environmentIntensity = enabled ? .53 : .46
-      ambient.intensity = ultra ? .32 : sky ? .55 : 1.03
+      ambient.intensity = ultra ? .46 : sky ? .59 : 1.03
       ambient.color.setHex(ultra ? 0xb9d5ff : 0xe6f1ff)
       if (ultra) {
         // Raking afternoon light reveals the depth of the bays and eaves.
-        sun.position.set(-59, 33, -36)
+        sun.position.set(-47, 30, -46)
         sun.color.setHex(0xffe5c6)
         sun.intensity = 4.35
         sun.shadow.normalBias = 37 / resolution
         fill.intensity = .12
-        if (sky) scene.environmentIntensity = .43
+        if (sky) scene.environmentIntensity = .51
       }
       renderer.toneMapping = ultra ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping
-      renderer.toneMappingExposure = ultra ? 1.09 : 1.09
+      renderer.toneMappingExposure = 1.09
       renderer.shadowMap.needsUpdate = true
     }
   }
 }
 
-export async function createModel(root, bytes) {
+export async function createModel(root, bytes, course, artwork = {}) {
+  const swatches = samples(artwork)
   const $ = id => root.querySelector('#' + id)
   const canvas = $('canvas'), stage = $('model-stage'), clip = $('clip'), height = $('height')
   const trees = $('trees'), info = $('info'), planting = $('planting'), details = $('details')
@@ -198,7 +201,7 @@ export async function createModel(root, bytes) {
     if (hit.owner.userData.location) {
       $('category').textContent = hit.owner.userData.location
       $('elementName').textContent = hit.owner.name
-      $('detail').textContent = 'Illustrative model · Landscape'
+      $('detail').textContent = hit.owner.parent.name === 'Option A' ? 'Option A · Proposed interior' : 'Illustrative model · Landscape'
       info.hidden = false
       return
     }
@@ -245,7 +248,7 @@ export async function createModel(root, bytes) {
         borders = springBorders(garden)
         loggia = dressLoggia(model)
         garden.add(borders, loggia)
-        roofs = roofDetails(model)
+        roofs = roofDetails(model, swatches.clay)
         scene.add(roofs.group)
         trackResources(roofs.group)
       }
@@ -345,6 +348,7 @@ export async function createModel(root, bytes) {
     cancelAnimationFrame(pending)
     accumulation?.dispose()
     lighting?.sun.shadow.dispose()
+    model?.traverse(n => { if (n.isSpotLight) n.shadow.dispose() })
     garden?.traverse(n => { if (n.isInstancedMesh) n.dispose() })
     reflections?.dispose()
     timber?.dispose()
@@ -374,13 +378,16 @@ export async function createModel(root, bytes) {
     const skyPromise = new RGBELoader().loadAsync(new URL(skyURL, import.meta.url).href).catch(() => null)
     model = (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')).scene
     trackResources(model)
-    palette = finishes(model)
+    palette = finishes(model, swatches)
     facades.push(addHouse(model, palette), addCottage(model))
     trackResources(model)
     model.updateMatrixWorld(true)
     garden = createGarden(model)
     landmarks.push(...garden.children.filter(n => n.userData.location))
-    timber = timberOption(model)
+    timber = timberOption(model, swatches.oak)
+    clearPoolScheme(model)
+    model.add(optionA(course, swatches))
+    trackResources(model)
     const occlusion = addOcclusion(model, garden, [timber.material])
     if (occlusion) textures.add(occlusion)
     setWeathering = palette.weathering(dome.material.uniforms.grain.value)

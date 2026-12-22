@@ -76,7 +76,7 @@ export function springSky() {
           vec2 uv = vec2(fract(.5 + atan(ray.z, ray.x) / 6.283185 + .18),
             .78 + .22 * asin(min(1., h)) / 1.570796);
           vec3 daylight = texture2D(panorama, uv).rgb;
-          sun = max(0., dot(ray, normalize(vec3(-44., 33., -36.))));
+          sun = max(0., dot(ray, normalize(vec3(-32., 30., -46.))));
           vec2 p = ray.xz * 3.8 / (h + .25);
           float veil = clouds(p + 1.4 * clouds(.65 * p));
           vec3 blue = mix(vec3(.048,.225,.57), daylight * vec3(.47,.80,1.18), .32);

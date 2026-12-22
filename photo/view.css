@@ -147,3 +147,13 @@ output{font:12px var(--f-num);width:7ch;text-align:right}
   #model-stage:not([data-mode=orbit]) #info{bottom:6px;left:276px;max-width:calc(100% - 370px)}
   #model-stage[data-mode=fly] #info{left:148px;max-width:calc(100% - 324px)}
 }
+
+/* Keep the room illustration and its walk entry together on small screens. */
+#gallery footer:has(#room-nav:not([hidden])) #jump{background:var(--forest);color:white}
+#gallery footer:has(#room-nav:not([hidden])) #jump:hover{background:#315b4b}
+@media(max-width:790px){
+  #gallery footer:has(#room-nav:not([hidden])){flex-direction:row;justify-content:center}
+  #gallery footer:has(#room-nav:not([hidden])) .caption{width:100%}
+  #room-nav{order:1}
+  #room-picker{max-width:min(62vw,235px)}
+}

@@ -36,8 +36,15 @@ const views = {
   approach: { eye: [-3.5, eyeHeight, -21], target: [0.8, 2.1, -10], walk: true },
   doors:  { eye: [1.57, eyeHeight, -16.32], target: [.9, 1.64, -10.833], fov: 68, walk: true },
   loggia: { eye: [-14.6, eyeHeight, -4.96], target: [-4, 1.2, -3.55], walk: true },
+  sitting: { eye: [1.85, eyeHeight, -8.15], target: [1.84, 1.28, -3.4], fov: 95, walk: true },
+  study: { eye: [2.57, eyeHeight, -6.42], target: [.62, 1.2, -9.85], fov: 86, walk: true },
+  link: { eye: [-14.94, eyeHeight, .41], target: [1.85, 1.36, .36], walk: true },
+  golf: { eye: [-6.41, eyeHeight, 4.46], target: [-.84, 1.06, 4.51], fov: 84, walk: true },
+  spa: { eye: [6.24, eyeHeight, 6.12], target: [6.65, .81, .14], fov: 98, walk: true },
+  kitchenette: { eye: [6.64, eyeHeight, .72], target: [6.33, .97, 6.82], fov: 93, walk: true },
+  shower: { eye: [5.21, eyeHeight, .18], target: [5.21, 1.16, -1.12], fov: 113, walk: true },
   inside: { eye: [0.9, eyeHeight, -9.88], target: [0.9, 1.3, 4], walk: true },
-  out:    { eye: [0.58, eyeHeight, 6.44], target: [0.58, 1.52, -10.6], walk: true },
+  out:    { eye: [2.17, eyeHeight, -3.99], target: [.9, 1.25, -10.6], walk: true },
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }

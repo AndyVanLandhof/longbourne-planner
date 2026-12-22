@@ -1,10 +1,12 @@
+import { variation } from './samples.js'
 import * as THREE from 'three'
 import { isLoggiaWall } from './masonry.js'
 
 // A 4.8 m by 2.4 m piece of sawn oak. The grain continues around the tile
 // edges. Deflect the growth rings around knots, then add saw marks and pores.
 // The same grain drives colour, roughness and relief under the moving camera.
-function oakMaps() {
+function oakMaps(sample) {
+  const detail = variation(sample)
   const width = 1536, height = 768
   let seed = 47
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -39,7 +41,7 @@ function oakMaps() {
       const band = 35 * noise(x, v, 8, 64) + 27 * noise(x, v, 16, 256)
       const ring = Math.sin(v * Math.PI * 2 * 143 / height + 14 * noise(x, v, 8, 32))
       const fleck = 23 * (random() - .5) + 11 * noise(x, y, 256, 128)
-      const tone = band + 10 * ring - 14 * Math.max(0, ring) ** 6 + fleck - knot
+      const tone = .62 * detail(x*.5,y*.38) + band + 10 * ring - 14 * Math.max(0, ring) ** 6 + fleck - knot
       const silver = 31 * noise(x, y, 4, 16) + 23 * noise(x, v, 32, 64)
       const i = (x + y * width) * 4
       colour[i] = 155 + tone + silver * .44
@@ -231,7 +233,7 @@ function timberGeometry(source, part) {
 
 // Keep the original mesh and BIM identity for picking. Both finishes share
 // the camera, environment and occlusion bake. No model reload on a switch.
-export function timberOption(model) {
+export function timberOption(model, sample) {
   const replacements = []
   // The AO shader is attached at scene setup. Allocate the textures and
   // detailed geometry only on the first request for the timber finish.
@@ -252,7 +254,7 @@ export function timberOption(model) {
   return {
     material,
     set(enabled, keepLoggia = false) {
-      if (enabled && !material.map) Object.assign(material, oakMaps())
+      if (enabled && !material.map) Object.assign(material, oakMaps(sample))
       for (const item of replacements) {
         const { mesh, masonry, part } = item
         const apply = enabled && !(keepLoggia && item.loggia)
