@@ -13,13 +13,17 @@ function patch(source, x, y, w, h) {
 
 export function samples({ doorway, study, garden, sitting, spa }) {
   const art = patch(sitting, 1218, 349, 195, 217)
-  const rug = patch(study, 676, 850, 99, 87)
+  const rug = patch(sitting, 393, 777, 107, 165)
+  const floral = patch(study, 1299, 651, 58, 63)
+  const tweed = patch(study, 1328, 810, 53, 51)
+  const flowers = patch(spa, 115, 351, 87, 207)
+  const fern = patch(spa, 252, 379, 52, 159)
   const oak = patch(study, 144, 233, 396, 30)
   const flint = patch(doorway, 26, 29, 945, 180)
   const clay = patch(garden, 439, 314, 72, 59)
   const brick = patch(doorway, 287, 431, 96, 259)
   const water = patch(spa, 1194, 754, 252, 142)
-  return { art, rug, oak, flint, clay, brick, water }
+  return { floral, tweed, flowers, fern, art, rug, oak, flint, clay, brick, water }
 }
 
 export function variation(canvas) {

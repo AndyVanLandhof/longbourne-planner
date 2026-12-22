@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { curtain, cushion, throwOver } from './textiles.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -88,8 +89,23 @@ export function optionA(course, samples = {}) {
         c.globalAlpha = 1
       }
       if (kind === 'stone') {
-        c.strokeStyle = '#988b78'
-        c.lineWidth = 3
+        // Varied limestone flags, fine joints and a cloudy honed surface.
+        for (let i = 0; i < 4; i++)
+          for (let j = -1; j < 3; j++) {
+            c.fillStyle = rand() < 0.45 ? '#94765215' : '#fffff329'
+            c.fillRect(256 * j + 128 * (i % 2), 128 * i, 256, 128)
+          }
+        for (let i = 0; i < 480; i++) {
+          const x = rand() * 512,
+            y = rand() * 512
+          const haze = c.createRadialGradient(x, y, 0, x, y, 5 + rand() * 40)
+          haze.addColorStop(0, i % 2 ? '#74533714' : '#ffffff34')
+          haze.addColorStop(1, '#ffffff00')
+          c.fillStyle = haze
+          c.fillRect(x - 45, y - 45, 90, 90)
+        }
+        c.strokeStyle = '#ab9f8b'
+        c.lineWidth = 1.25
         for (let i = 0; i < 4; i++)
           for (let j = -1; j < 3; j++) c.strokeRect(256 * j + 128 * (i % 2), 128 * i, 256, 128)
       }
@@ -110,18 +126,64 @@ export function optionA(course, samples = {}) {
   const oak = wood(0xc39062),
     walnut = wood(0x805132),
     dark = wood(0x493329)
-  const linen = fabric(0xfff4dd),
+  const linen = fabric(0xfff6e9),
     oat = fabric(0xd7bd9e),
     wine = fabric(0x853e41),
     moss = fabric(0x788258)
-  const hide = mat(0x88452b, { roughness: 0.45 }),
+  function print(sample, color, repeat = 1) {
+    const m = fabric(color)
+    if (sample) {
+      const map = new T.CanvasTexture(sample)
+      map.colorSpace = T.SRGBColorSpace
+      map.wrapS = map.wrapT = T.MirroredRepeatWrapping
+      map.repeat.set(repeat, repeat)
+      map.anisotropy = 4
+      m.map = map
+    }
+    return m
+  }
+  const chintz = print(samples.floral, 0xffecd5, 2)
+  function blanket(color) {
+    const cloth = fabric(color)
+    cloth.map = texture((c) => {
+      c.drawImage(weave.image, 0, 0)
+      if (samples.tweed) {
+        c.globalAlpha = 0.17
+        c.drawImage(samples.tweed, 0, 0, 512, 512)
+        c.globalAlpha = 1
+      }
+      for (let j = 0; j < 512; j += 8) {
+        c.fillStyle = '#51391f2c'
+        c.fillRect(j, 0, 2, 512)
+        c.fillStyle = '#fff6db6b'
+        c.fillRect(j + 3, 0, 1, 512)
+      }
+    })
+    return cloth
+  }
+  const wool = blanket(0xacac7e)
+  const drape = print(samples.floral, 0xfff1d8, 1)
+  const hide = mat(0x994c2b, { roughness: 0.39, bumpMap: weave, bumpScale: 0.0015 }),
     green = mat(0x263e36),
     felt = fabric(0x344835)
-  const plaster = mat(0xeee3ce),
+  const lime = texture((c) => {
+    c.fillStyle = '#f5eee3'
+    c.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 3200; i++) {
+      const x = rand() * 512,
+        y = rand() * 512
+      const g = c.createRadialGradient(x, y, 0, x, y, 3 + rand() * 28)
+      g.addColorStop(0, i % 2 ? '#98796813' : '#ffffff55')
+      g.addColorStop(1, '#ffffff00')
+      c.fillStyle = g
+      c.fillRect(x - 32, y - 32, 64, 64)
+    }
+  })
+  const plaster = mat(0xfff5e8, { map: lime, bumpMap: lime, bumpScale: 0.003 }),
     cream = mat(0xfff5df),
     iron = mat(0x222527),
     brass = mat(0xc69852, { metalness: 0.68, roughness: 0.3 })
-  const stone = mat(0xe6d6bd, { map: flags, bumpMap: flags, bumpScale: 0.008 })
+  const stone = mat(0xf3e6d3, { map: flags, bumpMap: flags, bumpScale: 0.008 })
   const lamp = new T.MeshBasicMaterial({ color: new T.Color(3, 1.96, 0.89) })
   const glass = mat(0xb7e1ee, {
     transparent: true,
@@ -163,6 +225,19 @@ export function optionA(course, samples = {}) {
   }
   function box(m, x, y, z, w, h, d, r = 0, angle = 0, axis = 'Y') {
     const geo = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d)
+    // Align grain to the length of the board. Scale upholstery by metres.
+    if (m.map === grain || m.map === weave || m.map === lime) {
+      const { position: p, normal: n, uv } = geo.attributes
+      const scale = m.map === weave ? 2.2 : m.map === grain ? 0.7 : 0.5
+      for (let i = 0; i < p.count; i++) {
+        const top = Math.abs(n.getY(i)) > 0.7,
+          end = Math.abs(n.getX(i)) > 0.7
+        const a = end ? p.getZ(i) : p.getX(i),
+          b = top ? p.getZ(i) : p.getY(i)
+        const upright = m.map === grain && (top ? d > w : h > (end ? d : w))
+        uv.setXY(i, scale * (upright ? b : a) + x, scale * (upright ? a : b) + z)
+      }
+    }
     geo['rotate' + axis](angle)
     if (m === stone) {
       const { uv, position: p } = geo.attributes
@@ -192,23 +267,56 @@ export function optionA(course, samples = {}) {
     point.position.set(x, y, z)
     group.add(point)
   }
+  const palms = [0x556528, 0x7c883a, 0x3a5026].map((color) => mat(color, { side: T.DoubleSide }))
   function planter(x, y, z, s) {
     cyl(oat, x, y + 0.22 * s, z, 0.25 * s, 0.44 * s, 0.17 * s)
     cyl(dark, x, y + 0.45 * s, z, 0.22 * s, 0.02)
-    for (let i = 0; i < 26; i++) {
-      const a = i * 2.4,
-        h = s * (0.27 + 0.39 * rand())
-      add(
-        new T.SphereGeometry(1, 7, 5)
-          .scale(0.08 * s, h, 0.027 * s)
-          .rotateZ(0.22 + rand() * 0.68)
-          .rotateY(a)
-          .toNonIndexed(),
-        i % 3 ? moss : green,
-        x - 0.14 * s * Math.cos(a),
-        y + 0.4 * s + h * 0.78,
-        z + 0.14 * s * Math.sin(a)
-      )
+    // A slender arching stem and two rows of tapered leaflets per frond.
+    // Use a few flat facets per leaf to keep the palms inexpensive.
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4
+      const reach = s * (0.14 + (0.46 * i) / 16),
+        height = s * (1.41 - 0.046 * i)
+      const vertices = []
+      function vertex(t, offset = 0, drop = 0) {
+        const radius = t * t * reach
+        return [
+          radius * Math.cos(a) - offset * Math.sin(a),
+          0.435 * s + height * (1.55 * t - 0.66 * t * t) - drop,
+          radius * Math.sin(a) + offset * Math.cos(a)
+        ]
+      }
+      for (let j = 0; j < 16; j++) {
+        const t = j / 16,
+          u = (j + 1) / 16
+        const l = vertex(t, -s * 0.006),
+          r = vertex(t, s * 0.006),
+          end = vertex(u, -s * 0.006),
+          edge = vertex(u, s * 0.006)
+        vertices.push(...l, ...r, ...end, ...r, ...edge, ...end)
+        if (j < 5) continue
+        for (const side of [-1, 1]) {
+          const w = side * s * 0.132 * Math.sin(((j - 4) * Math.PI) / 13)
+          const tip = vertex(u + 0.046, w, 0.56 * Math.abs(w))
+          const fold = vertex(u, 0.51 * w, 0.09 * Math.abs(w))
+          vertices.push(
+            ...vertex(t),
+            ...fold,
+            ...tip,
+            ...vertex(t),
+            ...vertex(u),
+            ...fold,
+            ...vertex(u),
+            ...tip,
+            ...fold
+          )
+        }
+      }
+      const leaf = new T.BufferGeometry()
+      leaf.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+      leaf.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((2 * vertices.length) / 3), 2))
+      leaf.computeVertexNormals()
+      add(leaf, palms[i % 3], x, y, z)
     }
   }
   function sconce(x, y, z) {
@@ -224,21 +332,80 @@ export function optionA(course, samples = {}) {
     for (let i = -1; i <= 1; i++) {
       box(m, x + dir * 0.09, 0.46, z + i * 0.645, 0.78, 0.2, 0.645, 0.077)
       box(m, x - dir * 0.21, 0.74, z + i * 0.645, 0.25, 0.57, 0.64, 0.103, -dir * 0.14, 'Z')
-      if (i)
-        box(i === dir ? wine : moss, x + dir * 0.01, 0.744, z + i * 0.74, 0.22, 0.46, 0.48, 0.099, -dir * 0.37, 'Z')
+      if (i) {
+        const pad = cushion()
+          .rotateX(i * 0.16)
+          .rotateZ(-dir * 0.32)
+        add(pad, i === dir ? wine : moss, x + dir * 0.045, 0.765, z + i * 0.728)
+        add(
+          cushion()
+            .rotateX(-i * 0.19)
+            .rotateZ(-dir * 0.44),
+          chintz,
+          x + dir * 0.148,
+          0.748,
+          z + i * 0.483
+        )
+      }
     }
+    if (m === linen && dir === 1) throwOver(add, wool, x + 0.07, 0.77, z - 0.962, 0.51, -0.185, 0.343)
   }
   function cabinet(m, x, y, z, w, h) {
     box(m, x, y, z, w, h, 0.52)
     box(m, x, y, z - 0.28, w - 0.03, h - 0.04, 0.05, 0.014)
+    if (m === green) {
+      for (const side of [-1, 1]) {
+        box(m, x + side * (w / 2 - 0.057), y, z - 0.317, 0.06, h - 0.054, 0.027)
+        box(m, x, y + side * (h / 2 - 0.065), z - 0.317, w - 0.174, 0.076, 0.027)
+      }
+    }
     box(brass, x, y + h * 0.32, z - 0.322, 0.135, 0.018, 0.035, 0.008)
   }
+  // Fine stems and separate blossom clusters read from both sides of a table.
+  const sage = mat(0x6d7945),
+    ceramic = mat(0xb2a184, { map: lime, roughness: 0.31 })
+  function bouquet(x, y, z, s) {
+    ball(ceramic, x, y + 0.107 * s, z, 0.105 * s, 0.11 * s, 0.105 * s)
+    cyl(ceramic, x, y + 0.199 * s, z, 0.058 * s, 0.059 * s, 0.078 * s)
+    for (let i = 0; i < 23; i++) {
+      const a = i * 2.4,
+        r = 0.092 + 0.22 * rand(),
+        h = 0.26 + 0.24 * rand() - 0.27 * r
+      const dx = r * Math.cos(a),
+        dz = r * Math.sin(a)
+      const stalk = new T.Vector3(dx, h, dz).multiplyScalar(s)
+      const stem = new T.CylinderGeometry(0.003 * s, 0.004 * s, stalk.length(), 4, 1, true)
+      stem.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), stalk.clone().normalize()))
+      add(stem.toNonIndexed(), sage, x + (dx * s) / 2, y + (0.18 + h / 2) * s, z + (dz * s) / 2)
+      for (let j = 0; j < 4; j++) {
+        const t = 0.64 + j * 0.12
+        const g = new T.SphereGeometry(1, 6, 4)
+          .scale(0.019 * s, 0.038 * s, 0.01 * s)
+          .rotateZ(0.93)
+          .rotateY(a + j * 3)
+        add(
+          g.toNonIndexed(),
+          i % 4 && j > 0 ? cream : sage,
+          x + s * (dx * t + 0.018 * Math.cos(a + j * 3)),
+          y + (0.18 + h * t) * s,
+          z + dz * t * s
+        )
+      }
+    }
+  }
+  function picture(x, y, z, w, h, axis = 0) {
+    box(walnut, x, y, z, w + 0.08, h + 0.08, 0.043, 0, axis)
+    box(brass, x + 0.024 * Math.sin(axis), y, z + 0.024 * Math.cos(axis), w + 0.024, h + 0.024, 0.01, 0, axis)
+    box(painting, x + 0.034 * Math.sin(axis), y, z + 0.034 * Math.cos(axis), w, h, 0.016, 0, axis)
+  }
+  const painting = print(samples.art, 0xfff4df)
   // Cover the former pool and continue the hall floor through to the link.
   box(stone, 0.9, -0.06, -1.52, 8.18, 0.16, 17.49)
   box(stone, -9.48, -0.04, 0.405, 12.64, 0.12, 2.55)
   box(plaster, -11.02, 0.54, 1.79, 5.58, 1.08, 0.19)
   box(oak, -11.02, 1.12, 1.79, 5.62, 0.08, 0.24)
   for (let i = 0; i < 5; i++) cyl(lamp, -14 + i * 2.25, 2.36, 0.3, 0.066, 0.04)
+  box(plaster, -9.48, 2.414, 0.405, 12.64, 0.08, 2.55)
   box(cream, 2.17, 0.48, -0.21, 0.78, 0.94, 0.78)
   cyl(dark, 2.17, 0.975, -0.21, 0.29, 0.05)
   for (let i = 0; i < 3; i++)
@@ -252,6 +419,10 @@ export function optionA(course, samples = {}) {
       1.34,
       -0.21
     )
+  for (let i = 0; i < 8; i++)
+    for (const z of [-0.31, 0.89]) box(iron, -14.4 + i * 1.2, 0.0206, z, 0.083, 0.001, 0.083, 0, PI / 4)
+  planter(-8.18, 0.02, -0.54, 1.08)
+  picture(-7.15, 1.53, 1.68, 1.16, 0.91, PI)
   light(-6, 2, 0.42, 5, 5)
   flush('Glazed link')
   // Library wall and seating group, leaving a passage on the link side.
@@ -260,6 +431,21 @@ export function optionA(course, samples = {}) {
   box(plaster, -2.2, 2.64, -1.27, 2, 0.88, 0.14)
   box(dark, 1.86, 1.35, -3.18, 6.22, 2.7, 0.15)
   box(oak, 1.86, 2.72, -3.4, 6.32, 0.1, 0.58)
+  const shelfGlow = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    map: texture((c) => {
+      const g = c.createRadialGradient(256, 256, 0, 256, 256, 255)
+      g.addColorStop(0, '#ffc36894')
+      g.addColorStop(0.5, '#ffac5139')
+      g.addColorStop(1, '#ff9a3e00')
+      c.fillStyle = g
+      c.fillRect(0, 0, 512, 512)
+    })
+  })
+  const glow = (x, y, z, w, h, angle = 0) =>
+    add(new T.PlaneGeometry(w, h).rotateY(angle).toNonIndexed(), shelfGlow, x, y, z)
   const spines = [wine, green, walnut, oat, moss, iron, hide]
   for (let i = 0; i < 8; i++) {
     const x = -0.86 + i * 0.774
@@ -267,7 +453,11 @@ export function optionA(course, samples = {}) {
     for (let k = 0; k < 5; k++) {
       const y = 0.66 + k * 0.41
       box(oak, x, y, -3.42, 0.78, 0.042, 0.42)
-      if ((i + k) % 5 === 0) {
+      if ((i === 3 || i === 6) && k % 2 === 1) {
+        picture(x, y + 0.18, -3.51, 0.31, 0.215, PI)
+      } else if ((i + k) % 7 === 1) {
+        planter(x, y + 0.021, -3.45, 0.245)
+      } else if ((i + k) % 5 === 0) {
         ball(oat, x, y + 0.155, -3.45, 0.127, 0.14, 0.127)
         cyl(oat, x, y + 0.283, -3.45, 0.064, 0.085)
       } else
@@ -277,7 +467,12 @@ export function optionA(course, samples = {}) {
           if (j % 2) box(brass, x - 0.322 + j * 0.068, y + 0.084, -3.574, 0.051, 0.009, 0.006)
         }
     }
-    if (i % 2) box(lamp, x, 2.62, -3.68, 0.36, 0.03, 0.05)
+    if (i % 2) {
+      box(brass, x, 2.71, -3.765, 0.031, 0.035, 0.21)
+      box(brass, x, 2.678, -3.85, 0.41, 0.067, 0.075, 0.017)
+      box(lamp, x, 2.642, -3.85, 0.37, 0.012, 0.054)
+      glow(x, 2.55, -3.658, 0.82, 1.16, PI)
+    }
   }
   for (let i = 0; i <= 8; i++) box(oak, -1.247 + i * 0.774, 1.66, -3.45, 0.045, 2.05, 0.47)
   for (const z of [-5.4, -1.55, -9.91]) {
@@ -285,6 +480,17 @@ export function optionA(course, samples = {}) {
     box(oak, 0.9, 3.75, z, 0.17, 1.56, 0.18)
     for (const s of [-1, 1]) box(oak, 0.9 + s * 1.95, 3.79, z, 4.26, 0.16, 0.18, 0, -s * 0.38, 'Z')
   }
+  // Limewashed roof lining, common rafters and wind braces between trusses.
+  for (const side of [-1, 1]) {
+    const x = 0.9 + side * 3.25
+    box(plaster, x, 3.15, -6.13, 2.24, 0.048, 8.16, 0, -side * 0.743, 'Z')
+    for (let i = 0; i < 14; i++) box(oak, x, 3.07, -10.04 + i * 0.61, 2.21, 0.122, 0.095, 0, -side * 0.743, 'Z')
+    for (const z of [-5.4, -9.91]) box(oak, 0.9 + side * 0.64, 3.715, z, 1.8, 0.115, 0.13, 0, side * 0.78, 'Z')
+  }
+  box(plaster, 0.9, 3.91, -6.13, 4.88, 0.06, 8.16)
+  for (let i = 0; i < 14; i++) box(oak, 0.9, 3.825, -10.04 + i * 0.61, 4.9, 0.112, 0.095)
+  for (const z of [-6.57, -4.09]) curtain(add, drape, 4.78, z)
+  box(iron, 4.78, 2.685, -5.33, 0.034, 0.034, 3.25)
   box(wine, 2.09, 0.032, -5.52, 4.58, 0.022, 3.4)
   for (let i = 0; i < 5; i++)
     box(i % 2 ? walnut : oat, 2.09, 0.044 + i * 0.0005, -5.52, 4.5 - i * 0.087, 0.002, 3.32 - i * 0.087)
@@ -293,7 +499,7 @@ export function optionA(course, samples = {}) {
     carpet.map = new T.CanvasTexture(samples.rug)
     carpet.map.colorSpace = T.SRGBColorSpace
     carpet.map.wrapS = carpet.map.wrapT = T.MirroredRepeatWrapping
-    carpet.map.repeat.set(9, 6)
+    carpet.map.repeat.set(6, 4)
     carpet.color.setHex(0xffead6)
   }
   box(carpet, 2.09, 0.048, -5.52, 4, 0.002, 2.85)
@@ -302,9 +508,9 @@ export function optionA(course, samples = {}) {
   shade(2.15, -5.55, 1.53, 2.01, 0.053)
   ball(walnut, 2.15, 0.41, -5.55, 0.44, 0.072, 0.79)
   cyl(walnut, 2.15, 0.21, -5.55, 0.23, 0.35, 0.32)
-  planter(2.16, 0.475, -5.39, 0.4)
+  bouquet(2.16, 0.475, -5.39, 1.09)
   planter(-1.64, 0.02, -3.55, 0.98)
-  light(1.94, 2.55, -4.72, 12, 6, true)
+  light(1.94, 2.75, -4.85, 16, 6, true)
   if (samples.art) {
     const map = new T.CanvasTexture(samples.art)
     map.colorSpace = T.SRGBColorSpace
@@ -318,13 +524,30 @@ export function optionA(course, samples = {}) {
   box(hide, 0.9, 0.49, -8.55, 0.57, 0.14, 0.55, 0.06)
   box(hide, 0.9, 0.78, -8.27, 0.58, 0.64, 0.12, 0.059)
   cyl(iron, 0.9, 0.25, -8.55, 0.055, 0.45)
-  cyl(iron, 0.9, 0.065, -8.55, 0.29, 0.08)
+  for (let j = 0; j < 5; j++) {
+    const a = j * PI * 0.4
+    box(brass, 0.9 + 0.139 * Math.cos(a), 0.119, -8.55 - 0.139 * Math.sin(a), 0.313, 0.027, 0.038, 0.009, a)
+    ball(iron, 0.9 + 0.263 * Math.cos(a), 0.067, -8.55 - 0.263 * Math.sin(a), 0.047)
+  }
+  for (const x of [0.642, 1.158]) {
+    box(hide, x, 0.687, -8.53, 0.061, 0.077, 0.474, 0.029)
+    box(brass, x, 0.591, -8.704, 0.029, 0.14, 0.029)
+  }
+  box(hide, 0.9, 0.795, -8.335, 0.517, 0.533, 0.088, 0.041)
+  for (let i = 0; i < 12; i++) for (const x of [0.643, 1.157]) ball(brass, x, 0.561 + 0.045 * i, -8.21, 0.008)
   box(iron, 0.88, 1.075, -9.59, 0.6, 0.36, 0.033, 0.015)
   cyl(iron, 0.88, 0.876, -9.59, 0.028, 0.122)
   cyl(brass, 0.24, 1.04, -9.51, 0.017, 0.43)
   cyl(linen, 0.24, 1.24, -9.51, 0.125, 0.23, 0.19)
   planter(1.54, 0.82, -9.53, 0.31)
   sofa(-2.41, -7.76, 1, oat)
+  box(hide, 0.87, 0.828, -9.276, 0.86, 0.011, 0.271, 0.005)
+  box(iron, 0.846, 0.847, -9.296, 0.435, 0.023, 0.144, 0.009)
+  for (let i = 0; i < 5; i++) box(oat, 0.846, 0.859, -9.35 + i * 0.026, 0.385, 0.003, 0.013)
+  box(cream, 1.43, 0.847, -9.22, 0.235, 0.042, 0.169, 0.008, 0.13)
+  box(wine, 1.43, 0.87, -9.22, 0.24, 0.008, 0.175, 0, 0.13)
+  cyl(brass, 0.24, 0.835, -9.51, 0.113, 0.025)
+  planter(4.08, 0.021, -9.42, 1.19)
   flush('Study')
   // Ground floor golf room. The simulator uses only the fairway portion
   // of the protected golf illustration as its projection.
@@ -364,7 +587,26 @@ export function optionA(course, samples = {}) {
     ball(iron, x + 0.032, h, z, 0.065, 0.035, 0.032)
   }
   sofa(-7.14, 4.73, 1, hide)
-  light(-4.65, 2.16, 4.62, 11, 6)
+  // Oak club storage, a picture rail and a basket of balls.
+  box(walnut, -5.64, 1.14, 2.012, 1.58, 2.26, 0.094)
+  for (const x of [-6.41, -4.87]) box(oak, x, 1.14, 2.19, 0.06, 2.26, 0.42)
+  for (const y of [0.115, 0.948, 2.14]) box(oak, -5.64, y, 2.19, 1.54, 0.051, 0.42)
+  picture(-5.6, 1.56, 2.1, 0.87, 0.62)
+  box(lamp, -5.64, 2.107, 2.33, 1.44, 0.014, 0.024)
+  glow(-5.64, 1.925, 2.168, 1.46, 1.74)
+  planter(-6.15, 0.974, 2.24, 0.41)
+  cyl(oat, -5.31, 0.278, 2.23, 0.156, 0.27, 0.112)
+  for (let j = 0; j < 32; j++)
+    ball(
+      cream,
+      -5.31 + 0.021 * Math.sqrt(j) * Math.sin(j * 2.4),
+      0.457 - j * 0.0014,
+      2.23 + 0.021 * Math.sqrt(j) * Math.cos(j * 2.4),
+      0.022
+    )
+  box(brass, -3.72, 0.248, 5.364, 0.083, 0.016, 0.005)
+  ball(iron, -3.72, 0.19, 5.364, 0.031, 0.031, 0.007)
+  light(-4.65, 2.16, 4.62, 16, 6)
   flush('Golf simulator')
   // Full-height steel glazing and recessed basin. The water meets the
   // glazing along the north edge without an upstand or surrounding rim.
@@ -427,6 +669,8 @@ export function optionA(course, samples = {}) {
   for (const z of [0.6, 5.72]) box(poolTile, 8.65, -0.59, z, 2.15, 1.18, 0.1)
   for (let i = 0; i < 4; i++) box(poolTile, 8.65, -0.23 * (i + 1), 5.5 - 0.32 * i, 2.15, 0.19, 0.32)
   box(water, 8.65, 0.005, 3.16, 2.15, 0.008, 5.02)
+  const prints = [print(samples.fern, 0xfff9ef), print(samples.flowers, 0xfff9ef)]
+  const plum = blanket(0xbd9294)
   for (let i = 0; i < 4; i++) {
     const z = 1.22 + i * 1.075
     shade(4.61, z, 3.19, 1.24)
@@ -435,10 +679,19 @@ export function optionA(course, samples = {}) {
     box(linen, 4.98, 0.49, z, 1.34, 0.18, 0.734, 0.063)
     box(linen, 3.965, 0.675, z, 0.827, 0.18, 0.734, 0.065, -0.54, 'Z')
     box(moss, 3.93, 0.83, z, 0.31, 0.135, 0.55, 0.064, -0.54, 'Z')
-    box(i % 2 ? oat : moss, 5.29, 0.591, z, 0.4, 0.028, 0.76, 0.012)
-    box(brass, 3.11, 1.53, z, 0.036, 0.84, 0.6)
-    box(linen, 3.135, 1.53, z, 0.02, 0.79, 0.55)
-    for (let j = 0; j < 7; j++) ball(green, 3.151, 1.32 + j * 0.062, z + 0.046 * (-1) ** j, 0.01, 0.063, 0.055)
+    throwOver(add, i === 3 ? plum : wool, 5.29, 0.618, z - 0.346, 0.413, 0.721, 0.167)
+    box(walnut, 3.11, 1.53, z, 0.036, 0.98, 0.657)
+    box(cream, 3.135, 1.53, z, 0.02, 0.938, 0.614)
+    box(prints[i % 2], 3.152, 1.53, z, 0.009, 0.817, 0.443)
+    if (i === 0 || i === 2) {
+      cyl(brass, 4.38, 0.3, z + 0.537, 0.044, 0.54, 0.119)
+      cyl(walnut, 4.38, 0.586, z + 0.537, 0.15, 0.042)
+      bouquet(4.38, 0.608, z + 0.537, 0.54)
+    }
+  }
+  for (const x of [3.48, 4.74]) {
+    sconce(x, 1.71, 0.521)
+    glow(x, 1.71, 0.465, 0.88, 1.06)
   }
   for (const x of [4.2, 6.55, 8.85]) for (const z of [-0.4, 1.7, 3.8, 5.92]) cyl(lamp, x, 2.29, z, 0.057, 0.036)
   planter(9.07, 0.02, -0.55, 1.04)
@@ -451,8 +704,13 @@ export function optionA(course, samples = {}) {
   cyl(brass, 6.87, 1.134, 7, 0.019, 0.33)
   box(brass, 6.87, 1.29, 6.93, 0.038, 0.034, 0.17)
   box(iron, 5.27, 1.14, 6.86, 0.4, 0.36, 0.33, 0.03)
+  for (const x of [5.18, 5.36]) {
+    cyl(cream, x, 1.025, 6.65, 0.05, 0.098, 0.038)
+    cyl(walnut, x, 1.075, 6.65, 0.042, 0.005)
+  }
   box(brass, 5.27, 1.228, 6.689, 0.28, 0.046, 0.059)
   for (const y of [1.48, 1.887]) {
+    glow(6.2, y - 0.07, 7.158, 4.42, 0.71, PI)
     box(oak, 6.2, y, 7.02, 3.24, 0.055, 0.34)
     box(lamp, 6.2, y - 0.034, 6.94, 3.12, 0.014, 0.018)
     for (let i = 0; i < 7; i++) cyl(i % 3 ? cream : green, 5.55 + i * 0.184, y + 0.111, 7, 0.059, 0.17)
@@ -468,6 +726,18 @@ export function optionA(course, samples = {}) {
     cyl(brass, x, 1.875, 6.27, 0.061, 0.19, 0.17)
     ball(lamp, x, 1.78, 6.27, 0.063)
   }
+  box(plaster, 6.2, 1.627, 7.208, 3.49, 1.41, 0.025)
+  for (let j = 0; j < 3; j++) {
+    const x = 5.76 + j * 0.132
+    cyl(green, x, 1.083, 6.859, 0.046, 0.23)
+    cyl(green, x, 1.223, 6.859, 0.016, 0.06)
+    cyl(cream, x, 1.063, 6.859, 0.047, 0.082)
+    cyl(brass, x, 1.257, 6.859, 0.017, 0.019)
+  }
+  ball(brass, 6.324, 1.016, 6.847, 0.169, 0.059, 0.153)
+  const lemon = mat(0xf2bc40)
+  for (let i = 0; i < 6; i++) ball(lemon, 6.324 + 0.082 * Math.cos(i), 1.079, 6.847 + 0.079 * Math.sin(i), 0.044)
+  planter(5.15, 1.917, 7, 0.31)
   flush('Kitchenette')
   // Privacy screen behind the WC, clear of the full-height garden pane.
   box(oak, 6.38, 1.16, -1.09, 1.49, 2.32, 0.09)
@@ -488,14 +758,41 @@ export function optionA(course, samples = {}) {
   cyl(brass, 3.64, 2.08, -0.71, 0.156, 0.039)
   for (let i = 0; i < 34; i++) box(i % 3 ? oak : walnut, 4.45 + i * 0.04, 0.633, -0.931, 0.038, 0.495, 0.46)
   box(cream, 5.105, 0.899, -0.93, 1.4, 0.071, 0.54, 0.02)
-  ball(oat, 5.11, 0.932, -0.904, 0.284, 0.012, 0.162)
+  // A shallow porcelain basin with a turned rim and brass waste.
+  const basin = new T.LatheGeometry(
+    [
+      [0, 0.004],
+      [0.12, 0.009],
+      [0.2, 0.035],
+      [0.244, 0.085],
+      [0.26, 0.086],
+      [0.258, 0.057],
+      [0.198, 0]
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    48
+  )
+  const porcelain = mat(0xfff7e8, { roughness: 0.24, side: T.DoubleSide })
+  add(basin.scale(1, 0.83, 0.665).toNonIndexed(), porcelain, 5.11, 0.936, -0.883)
+  cyl(brass, 5.11, 0.945, -0.883, 0.022, 0.006)
+  bouquet(4.607, 0.936, -0.928, 0.635)
+  for (let i = 0; i < 3; i++)
+    box(i === 2 ? moss : linen, 5.578, 0.961 + i * 0.051, -0.921, 0.246, 0.051, 0.288, 0.023)
+  box(oak, 3.62, 1.205, -1.059, 0.55, 0.039, 0.153)
+  for (let j = 0; j < 2; j++) {
+    cyl(walnut, 3.47 + j * 0.113, 1.304, -1.048, 0.042, 0.162)
+    cyl(brass, 3.47 + j * 0.113, 1.408, -1.048, 0.013, 0.052)
+  }
   box(brass, 5.11, 1.126, -1.017, 0.035, 0.035, 0.182, 0.012)
   cyl(brass, 5.11, 1.101, -0.938, 0.02, 0.068)
   cyl(brass, 5.11, 1.025, -1.103, 0.02, 0.19)
   ball(brass, 5.11, 1.572, -1.149, 0.401, 0.524, 0.041)
-  const mirror = mat(0xcac2af, { metalness: 0.46, roughness: 0.32 })
+  const mirror = mat(0xe2dfd6, { metalness: 0.85, roughness: 0.14 })
+  add(new T.TorusGeometry(1, 0.02, 8, 64).scale(0.391, 0.511, 0.36).toNonIndexed(), brass, 5.11, 1.572, -1.097)
   add(new T.CircleGeometry(1, 52).scale(0.386, 0.506, 1).toNonIndexed(), mirror, 5.11, 1.572, -1.102)
-  for (const x of [4.49, 5.64]) sconce(x, 1.59, -1.077)
+  for (const x of [4.49, 5.64]) {
+    sconce(x, 1.59, -1.077)
+    glow(x, 1.59, -1.141, 0.68, 1.17)
+  }
   ball(cream, 6.29, 0.295, -0.86, 0.243, 0.202, 0.336)
   ball(oat, 6.29, 0.487, -0.86, 0.182, 0.011, 0.26)
   box(brass, 6.29, 1.042, -1.014, 0.226, 0.121, 0.032)

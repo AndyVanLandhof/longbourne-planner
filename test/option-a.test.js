@@ -66,6 +66,7 @@ test('each illustration has an eye-level Walk viewpoint and a menu entry', async
 test('the hall bridges the old pool, the simulator sits on the ground floor and the spa has a recessed basin', (t) => {
   const ctx = {
     fillRect() {},
+    drawImage() {},
     strokeRect() {},
     beginPath() {},
     moveTo() {},
@@ -90,4 +91,23 @@ test('the hall bridges the old pool, the simulator sits on the ground floor and 
   assert.ok(Math.abs(pool[0].point.y) < 0.02)
   assert.ok(pool.some((hit) => hit.point.y < -1))
   assert.equal(model.children.filter((node) => node.isSpotLight && node.castShadow).length, 2)
+})
+
+test('soft furnishings batch with the room meshes and follow the furniture edges', async () => {
+  const { cushion, curtain, throwOver } = await import('../photo/textiles.js')
+  const pieces = [cushion()]
+  const add = (geometry, material, x, y, z) => pieces.push(geometry.translate(x, y, z))
+  curtain(add, {}, 4.78, -6.83)
+  throwOver(add, {}, 5.29, 0.604, 0, 0.413, 0.735, 0.167)
+  for (const g of pieces) {
+    assert.equal(g.index, null)
+    for (const attr of ['position', 'normal', 'uv']) assert.ok(g.attributes[attr].array.every(Number.isFinite))
+    g.computeBoundingBox()
+  }
+  assert.ok(pieces[1].boundingBox.min.y > 0)
+  assert.ok(pieces[2].boundingBox.max.z > 0.735)
+  assert.ok(pieces[2].boundingBox.min.y < 0.42)
+  assert.ok(
+    pieces.slice(3).every((g) => g.boundingBox.min.y > 0 && g.boundingBox.min.y < pieces[2].boundingBox.min.y)
+  )
 })

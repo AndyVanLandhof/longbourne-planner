@@ -135,6 +135,29 @@ export function dressLoggia(model) {
     }
   })
   const stripe = surface({ map: ticking, roughness: .98 })
+  // Linen runner and folded napkins between the existing place settings.
+  const linen = paint(256, c => {
+    c.fillStyle = '#d9c6a6'
+    c.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 256; i += 3) {
+      c.fillStyle = '#fff8e353'
+      c.fillRect(i, 0, 1, 256)
+      c.fillStyle = '#54341235'
+      c.fillRect(0, i, 256, 1)
+    }
+    for (const y of [5, 10, 244, 249]) {
+      c.fillStyle = '#83674d'
+      c.fillRect(0, y, 256, 2)
+    }
+  })
+  const flax = surface({ map: linen, bumpMap: linen, bumpScale: .001 })
+  add(flax, box(2.69, .003, .32), -12.607, .752, -3.376)
+  for (const x of [-13.49, -12.6, -11.71]) {
+    for (const z of [-3.723, -3.019]) {
+      add(flax, box(.238, .018, .138), x, .761, z)
+      add(bronze, new THREE.TorusGeometry(.077, .006, 6, 28).scale(1, .29, 1).rotateY(PI / 2), x, .762, z)
+    }
+  }
   // Gently pinched corners on the back cushions of the rattan chairs.
   for (const [i, x] of [-5.377, -6.327, -7.277].entries()) {
     const pad = new THREE.SphereGeometry(1, 20, 14)
