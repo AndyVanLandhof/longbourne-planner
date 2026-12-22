@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fenceAt } from './fence-route.js'
+import { poolWallZ } from './fence-route.js'
 import { pool, hedgeRuns, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
 import { woodland } from './woodland.js'
@@ -552,8 +552,7 @@ export function createGarden(model) {
   }
   // Flowering borders follow the fence and flank the pavilion.
   for (const [x, z, dx, dz] of [
-    [16.75, fenceAt(16.75) - 1, 5.15, fenceAt(21.9) - fenceAt(16.75)],
-    [21.9, fenceAt(21.9) - 1, 9, fenceAt(30.9) - fenceAt(21.9)],
+    [16.75, poolWallZ - .92, 14.15, 0],
     [30.94, -1.2, 0, 5], [30.94, -13, 0, 5]
   ]) {
     border(x, z, dx, dz, false, pool.deck)

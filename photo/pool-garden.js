@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { eastBoundary, fenceAt } from './fence-route.js'
+import { poolWallZ } from './fence-route.js'
 import { project } from './finishes.js'
 
 // Build in the original pool frame, then turn the whole set-out about Y.
@@ -8,6 +8,7 @@ import { project } from './finishes.js'
 const local = { start: 18.6, end: 33.6, front: -6, back: -1 }
 const originX = 26,
   originZ = 21.8
+const insideEast = originZ - poolWallZ + 0.3
 export const pool = {
   south: originX + local.front,
   north: originX + local.back,
@@ -18,7 +19,7 @@ export const pool = {
 export const hedgeRuns = [
   [-14.47, -12.21],
   [-10.06, 5.83],
-  [6.83, fenceAt(15.89) - 0.3]
+  [6.83, poolWallZ - 0.3]
 ]
 
 // Replace only the raised garden plots and their low retaining walls in
@@ -97,7 +98,7 @@ export function addPoolGarden(group, materials) {
       vec3 ray = reflect(normalize(p-cameraPosition),normal * mat3(viewMatrix));
       p.xz = vec2(${originZ}-p.z,p.x-${originX}.0);
       ray.xz = vec2(-ray.z,ray.x);
-      vec2 edge = mix(vec2(13.65,-9.86),vec2(36.27,5.53),step(vec2(0.),ray.xz));
+      vec2 edge = mix(vec2(${insideEast.toFixed(3)},-9.86),vec2(36.27,5.53),step(vec2(0.),ray.xz));
       vec2 dist = abs(edge-p.xz)/max(abs(ray.xz),vec2(.0001));
       float h = p.y + min(dist.x,dist.y)*ray.y;
       bool west = ray.x > 0. && dist.x <= dist.y;
@@ -143,29 +144,10 @@ export function addPoolGarden(group, materials) {
     box(brick, x, 1.05, z, w, 2.6, d)
     box(coping, x, 2.4, z, w + 0.065, 0.1, d + 0.065)
   }
-  const join = originZ - fenceAt(31.83) + 0.38
-  wall((join + 36.57) / 2, 5.68, 36.57 - join, 0.3)
-  const stations = [15.89, ...eastBoundary.map(([x]) => x).filter((x) => x > 15.89 && x < 31.53), 31.53, 31.83]
-  for (let i = 1; i < stations.length; i++) {
-    const a = stations[i - 1],
-      b = stations[i]
-    // Shape each course to the fence bends before projecting the UVs.
-    function strip(material, y, height, inset, thickness) {
-      const g = new T.BoxGeometry(1, height, b - a)
-      const p = g.attributes.position
-      for (let j = 0; j < p.count; j++) {
-        const x = p.getZ(j) < 0 ? a : b
-        const outside = originZ - fenceAt(x) + inset
-        const inside = thickness ? outside + thickness : 16.19
-        p.setXYZ(j, p.getX(j) < 0 ? outside : inside, p.getY(j) + y, x - originX)
-      }
-      g.computeVertexNormals()
-      add(material, g)
-    }
-    strip(brick, 1.05, 2.6, 0.08, 0.3)
-    strip(coping, 2.4, 0.1, 0.05, 0.36)
-    if (b <= 31.53) strip(paving, 0.12, 0.74, 0.38, 0)
-  }
+  wall((insideEast + 36.57) / 2, 5.68, 36.57 - insideEast, 0.3)
+  wall(insideEast - 0.15, -2.14, 0.3, 15.94)
+  const apron = 16.19 - insideEast
+  box(paving, insideEast + apron / 2, 0.12, -2.29, apron, 0.74, 15.64)
   const { start, end, front, back } = local
   const { deck } = pool
   const x = (start + end) / 2,

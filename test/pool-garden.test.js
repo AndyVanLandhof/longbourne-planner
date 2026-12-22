@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
 import { addPoolGarden, pool, supersededGarden } from '../photo/pool-garden.js'
-import { fenceAt } from '../photo/fence-route.js'
+import { northRun, poolFenceZ } from '../photo/fence-route.js'
 import { level, walkingLevel } from '../photo/terrain.js'
 
 test('the 15 m outdoor basin sits below uninterrupted paving on all four sides', () => {
@@ -68,13 +68,15 @@ test('the grade meets the back of the north wall and rises towards the copse', (
   }
 })
 
-test('east brickwork follows the fence bends and the western outlook is clear', () => {
+test('east brickwork stays straight against the fence and the western outlook is clear', () => {
   const materials = {}
   for (const name of ['brick', 'paving', 'tiles']) materials[name] = new MeshStandardMaterial({ name })
   const garden = addPoolGarden(new Group(), materials)
   const brick = garden.children.find((m) => m.material === materials.brick)
+  const edge = poolFenceZ
+  const start = northRun.findIndex(([x]) => x === 31.83)
+  assert.deepEqual(northRun.slice(start, start + 2), [[31.83, edge], [15.89, edge]])
   for (const x of [16, 17.9, 20, 21.9, 27, 31.4]) {
-    const edge = fenceAt(x)
     const wall = new Raycaster(new Vector3(x, 1.5, edge + 1), new Vector3(0, 0, -1)).intersectObject(brick)[0]
     assert.ok(Math.abs(wall.point.z - (edge - 0.08)) < 0.001)
     const flags = new Raycaster(new Vector3(x, 1, edge - 0.4), new Vector3(0, -1, 0)).intersectObject(garden)[0]

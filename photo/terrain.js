@@ -1,4 +1,4 @@
-import { fenceAt } from './fence-route.js'
+import { poolWallZ } from './fence-route.js'
 
 // Model coordinates in metres, relative to the ground floor. The house axes
 // are rotated about 33° from the north-up overhead reference.
@@ -84,7 +84,7 @@ export function level(x, z) {
 // The fence and camera must both stand on the finished turf.
 export function lawnLevel(x, z) {
   if (x >= 31.83 && z >= -14.77 && z <= 9) return level(x, z)
-  if (x >= 15.89 && x < 31.83 && z >= 5.83 && z < fenceAt(x) - .08) return .49
+  if (x >= 15.89 && x < 31.83 && z >= 5.83 && z < poolWallZ) return .49
   if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 6.83) return .49
   if (x >= 14.99 && x < 16.19 && z >= -12.21 && z <= -10.06) return -.15 + .64 * smooth(x, 14.99, 16.19)
   return level(x, z)
