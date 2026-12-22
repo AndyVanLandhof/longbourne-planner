@@ -10,24 +10,32 @@ test('the 15 m outdoor basin sits below uninterrupted paving on all four sides',
   const garden = addPoolGarden(new Group(), materials)
   const water = garden.children.find((m) => m.material.transparent)
   const size = new Box3().setFromObject(water).getSize(new Vector3())
-  assert.ok(Math.abs(size.x - 15) < 0.001 && Math.abs(size.z - 5) < 0.001)
+  assert.ok(Math.abs(size.x - 5) < 0.001 && Math.abs(size.z - 15) < 0.001)
   function surface(x, z) {
     return new Raycaster(new Vector3(x, 3, z), new Vector3(0, -1, 0)).intersectObject(garden)[0]
   }
   for (const [x, z] of [
     [17.5, -3.5],
-    [35, -2],
-    [25, -7],
-    [25, 0]
+    [26, -2],
+    [22, -12.5],
+    [22, 4.5]
   ]) {
     const hit = surface(x, z)
     assert.equal(hit.object.material, materials.paving)
     assert.ok(Math.abs(hit.point.y - walkingLevel(x, z)) < 0.001)
   }
-  const centre = surface(26, -3.5)
+  const centre = surface(22.5, -4.3)
   assert.equal(centre.object, water)
   assert.ok(centre.point.y < pool.deck)
-  assert.ok(surface(33, -3.5).point.y > pool.deck)
+  assert.ok(surface(22.5, -11.2).point.y > pool.deck)
+
+  // At the barn threshold the view of the water must clear the coping.
+  const eye = new Vector3(5.1, walkingLevel(5.1, -11.58) + 1.65, -11.58)
+  const sightline = new Vector3(24.4, centre.point.y, -4.3).sub(eye).normalize()
+  const first = new Raycaster(eye, sightline).intersectObject(garden)[0]
+  assert.equal(first.object, water)
+  const roof = garden.children.find((m) => m.material === materials.tiles)
+  assert.ok(new Box3().setFromObject(roof).min.x > pool.north)
 })
 
 test('the NE plots revert to pasture while the west lawn and access remain raised', () => {
@@ -39,12 +47,22 @@ test('the NE plots revert to pasture while the west lawn and access remain raise
     assert.equal(walkingLevel(x, z), level(x, z))
   assert.equal(walkingLevel(21, -11), pool.deck)
   function slab(x, z) {
-    const m = new Mesh(new BoxGeometry(10, 0.3, 10))
+    const m = new Mesh(new BoxGeometry(20.4, 0.3, 10))
     m.position.set(x, 0.34, z)
     m.userData = { layer: 'A_FLOOR', type: 'Slab' }
     return supersededGarden(m)
   }
-  assert.equal(slab(26, 18), true)
-  assert.equal(slab(26, -3), true)
-  assert.equal(slab(26, -20), false)
+  assert.equal(slab(26.38, 18), true)
+  assert.equal(slab(26.38, -3), true)
+  assert.equal(slab(26.38, -20), true)
+})
+
+test('the grade meets the back of the north wall and rises towards the copse', () => {
+  for (const z of [-13, -4, 4]) {
+    assert.ok(level(31.53, z) < pool.deck)
+    const soil = level(31.83, z)
+    assert.ok(soil > pool.deck && soil < 2.35)
+    assert.equal(walkingLevel(32, z), level(32, z))
+    assert.ok(level(40, z) > soil && level(52, z) > level(40, z))
+  }
 })

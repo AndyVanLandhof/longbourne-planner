@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { pool, addPoolGarden, supersededGarden } from './pool-garden.js'
+import { pool, hedgeRuns, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
 import { woodland } from './woodland.js'
 import { addForecourt } from './forecourt.js'
@@ -149,7 +149,7 @@ function ground(model, fieldMap) {
     if (lo < hi) { values.add(lo); values.add(hi) }
     return [...values].sort((a, b) => a - b)
   }
-  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, pool.south, pool.north])
+  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, 31.53, 31.83, pool.south, pool.north])
   const zs = coords(lower.min.z, lower.max.z, [.65, 5.67, pool.west, pool.east])
   const positions = [], uv = [], indices = []
   // The flat and sloping sections share turf UVs with the existing grass.
@@ -223,7 +223,9 @@ function terraces(group, model, random) {
     const geometry = new THREE.BoxGeometry(width, top - bottom, depth)
     geometry.translate(x, (bottom + top) / 2, z)
     const { position, normal, uv } = geometry.attributes
-    const [u, v] = material === brick ? [2.7, 1.8] : material === stone ? [3.6, 2.4] : material === gravel ? [2.4, 1.6] : [1, 1]
+    const [u, v] = material === materials.grass ? [4.8, 4.8]
+      : material === brick || material === materials.brick ? [2.7, 1.8]
+      : material === stone ? [3.6, 2.4] : material === gravel ? [2.4, 1.6] : [1, 1]
     for (let i = 0; i < position.count; i++) {
       const px = position.getX(i), pz = position.getZ(i)
       if (offset) position.setY(i, position.getY(i) + offset(px, pz - z))
@@ -233,6 +235,10 @@ function terraces(group, model, random) {
     if (!byMaterial.has(material)) byMaterial.set(material, [])
     byMaterial.get(material).push(geometry)
   }
+  // Retain the garage court return and the lawn beyond the west pool wall.
+  block(materials.brick, -8.54, 19.81, 14.48, .2, -.15, .65)
+  block(materials.grass, 26.38, -21.46, 20.38, 13.38, .19, .49)
+  for (const [a, b] of hedgeRuns) block(hedge, 15.76, (a + b) / 2, .56, b - a, -.23, .625)
   // Terrace, forecourt, gravel drive with pale edging, and the return to
   // the garage. Retain the original slab beneath the conservatory opening.
   // Split at the west wall (z = -11.4). Leave the south return paved.
@@ -445,7 +451,7 @@ export function createGarden(model) {
   border(5.8, -9.5, 3.5, 0)
   border(15.2, -20, 0, 6)
   border(-15, 20.8, 13.7, 0, true, -0.15)
-  border(39, -28, 0, 30, true, 0.4)
+  border(39, -28, 0, 9, true, 0.4)
   border(-22.6, -28.3, 20.5, 0, false, -0.21)
   border(-22.8, -27.8, 21, 0, false, -0.21)
   border(-14.7, 30, 11, 0, true)
@@ -525,10 +531,19 @@ export function createGarden(model) {
   for (let x = -78; x < -49.55; x += 0.27) {
     cloud(x, 1.05 + driveOffset(x), 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
   }
-  // Clipped yew and flowering borders frame the pool without blocking the steps.
+  // Root the box in the lower lawn, clipping it just above deck level.
+  for (const [a, b] of hedgeRuns) {
+    for (let z = a; z < b; z += .14) {
+      for (const x of [15.51, 15.75, 15.99])
+        cloud(x, .59, z, .27, .15, new THREE.Color(0x537020).multiplyScalar(between(.84, 1.25)))
+      for (let y = -.06; y < .56; y += .19)
+        cloud(15.48, y, z, .25, .27, new THREE.Color(0x42571b).multiplyScalar(between(.8, 1.23)))
+    }
+  }
+  // Flowering borders along the side walls and either side of the pavilion.
   for (const [x, z, dx, dz] of [
-    [20.3, -9.32, 15.2, 0], [35.74, -8.8, 0, 13.4], [16.72, -7.4, 0, 12],
-    [17, 4.94, 5, 0], [29.8, 4.94, 5, 0]
+    [17.2, -13.94, 13.4, 0], [18.6, 5.08, 12, 0],
+    [30.94, -1.2, 0, 5], [30.94, -13, 0, 5]
   ]) {
     border(x, z, dx, dz, false, pool.deck)
     for (let t = 0; t < 1; t += 3 / Math.hypot(dx, dz))

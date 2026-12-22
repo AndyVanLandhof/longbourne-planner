@@ -70,12 +70,18 @@ export function level(x, z) {
   const rolls = 7 * sin(x / 69) * cos(z / 96) + 5 * sin((x + z) / 153) + 3 * cos(z / 41)
   const pasture = base + rise - drop + far * (rolls + drop * .63)
   const ridge = ridgeHeight + 5 * sin(e / 89) + 2 * sin(e / 29) - .09 * Math.max(0, n - crest(e))
-  return pasture + hanger(n, e) * (ridge - pasture)
+  // Estimated cut into the rising pasture. The grade meets the back face
+  // of the retaining wall, then continues gently uphill to the copse.
+  const behind = smooth(x, 31.53, 31.83) * (1 - smooth(x, 85, 125))
+    * smooth(z, -21, -14.5) * (1 - smooth(z, 5.6, 14))
+  const hillside = 1.42 + .038 * (x - 31.83)
+  return pasture + behind * (hillside - pasture) + hanger(n, e) * (ridge - pasture)
 }
 
 // The raised garden slabs in the architect's model sit above the soil.
 // The fence and camera must both stand on the finished turf.
 export function lawnLevel(x, z) {
+  if (x >= 31.83 && z >= -14.77 && z <= 5.83) return level(x, z)
   if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 6.83) return .49
   if (x >= 14.99 && x < 16.19 && z >= -12.21 && z <= -10.06) return -.15 + .64 * smooth(x, 14.99, 16.19)
   return level(x, z)

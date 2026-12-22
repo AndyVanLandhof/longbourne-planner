@@ -56,7 +56,7 @@ export function mount(host, api, activation) {
   } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
     $('quality').value = 'high';
   }
-  if (['drive', 'poodle', 'pool', 'poolside'].includes(initial)) jump = initial;
+  if (['drive', 'poodle', 'barnpool', 'pool', 'poolside'].includes(initial)) jump = initial;
   if (initial === 'photoreal') {
     $('quality').value = 'photoreal';
     room = jump = 'sitting';
