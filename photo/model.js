@@ -347,6 +347,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     reflections.show(visible, detailed)
     garden.visible = visible
     if (garden.userData.contextSlab) garden.userData.contextSlab.visible = !visible
+    for (const plot of garden.userData.oldPlots) plot.visible = !visible
     planting.disabled = !showSite
     schedule()
   }

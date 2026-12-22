@@ -76,8 +76,8 @@ export function level(x, z) {
 // The raised garden slabs in the architect's model sit above the soil.
 // The fence and camera must both stand on the finished turf.
 export function lawnLevel(x, z) {
-  if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 31.85) return .49
-  if (x >= -.31 && x < 16.19 && z >= (x >= 12.1 ? 7.626 : 11.626) && z <= 19.711) return .49
+  if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 6.83) return .49
+  if (x >= 14.99 && x < 16.19 && z >= -12.21 && z <= -10.06) return -.15 + .64 * smooth(x, 14.99, 16.19)
   return level(x, z)
 }
 

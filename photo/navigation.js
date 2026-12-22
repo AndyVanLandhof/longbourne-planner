@@ -6,7 +6,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 // Horizontal field of view keeps the same building frontage on different screens.
 const eyeHeight = 1.65
 const views = {
-  aerial: { eye: [-53, 60, -109.5], target: [-19, 2.7, -1.5], fov: 31 },
+  pool: { eye: [9.9, 13.4, -21.5], target: [26.2, .8, -2.3], fov: 69 },
+  poolside: { eye: [17.65, 2.14, -7.85], target: [27, 1.16, -2.3], fov: 89, walk: true },
+  aerial: { eye: [-43, 62, -109.5], target: [-7, 2.7, -1.5], fov: 43 },
   // The overhead view is rotated to the supplied map, independent of the
   // original plan view. A small offset fixes the heading at the zenith.
   setting: { eye: [29 - .01 * north[0], 218, -31 - .01 * north[1]], target: [29, 0, -31], span: [224, 197] },
@@ -48,7 +50,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
+export const landscapeViews = new Set(['pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'

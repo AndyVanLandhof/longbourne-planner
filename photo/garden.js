@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pool, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
 import { woodland } from './woodland.js'
 import { addForecourt } from './forecourt.js'
@@ -148,7 +149,8 @@ function ground(model, fieldMap) {
     if (lo < hi) { values.add(lo); values.add(hi) }
     return [...values].sort((a, b) => a - b)
   }
-  const xs = coords(lower.min.x, lower.max.x, [7.575,9.725]), zs = coords(lower.min.z, lower.max.z, [.65,5.67])
+  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, pool.south, pool.north])
+  const zs = coords(lower.min.z, lower.max.z, [.65, 5.67, pool.west, pool.east])
   const positions = [], uv = [], indices = []
   // The flat and sloping sections share turf UVs with the existing grass.
   const vertex = (x, y, z) => {
@@ -161,6 +163,7 @@ function ground(model, fieldMap) {
     if (j >= zs.length - 1 || i >= xs.length - 1) return
     if (x >= lower.min.x && x < lower.max.x && z >= lower.min.z && z < lower.max.z) return
     if (x >= 7.575 && x < 9.725 && z >= .65 && z < 5.67) return // spa basin
+    if (x >= pool.south && x < pool.north && z >= pool.west && z < pool.east) return
     indices.push(k, l, k + 1, k + 1, l, l + 1)
   }))
   const geometry = new THREE.BufferGeometry()
@@ -191,6 +194,9 @@ function terraces(group, model, random) {
       group.userData.contextSlab = node
     }
   })
+  group.userData.oldPlots = model.children.filter(supersededGarden)
+  for (const plot of group.userData.oldPlots) plot.visible = false
+  addPoolGarden(group, materials)
   const brick = materials.brick.clone()
   brick.color.setHex(0xb59e8b)
   const stone = materials.paving
@@ -229,8 +235,10 @@ function terraces(group, model, random) {
   }
   // Terrace, forecourt, gravel drive with pale edging, and the return to
   // the garage. Retain the original slab beneath the conservatory opening.
-  block(stone, -36.68, -5.43, 25.24, 19.14, -1.62, -0.15)
-  block(stone, -19.94, -13.61, 8.25, 2.8, -0.55, -0.15)
+  // Split at the west wall (z = -11.4). Leave the south return paved.
+  block(gravel, -36.68, -13.2, 25.24, 3.6, -1.62, -0.15)
+  block(stone, -36.68, -3.63, 25.24, 15.54, -1.62, -0.15)
+  block(gravel, -19.94, -10.665, 8.25, 8.67, -0.55, -0.145)
   block(stone, -19.94, -2.20, 8.25, 8.24, -0.48, -0.15)
   block(stone, -23.30, 3.02, 1.52, 2.18, -0.48, -0.15)
   block(gravel, -35.9, 12.03, 26.8, 15.82, -0.38, -0.15)
@@ -412,7 +420,6 @@ export function createGarden(model) {
   // concentrate the woodland beyond the north edge of the garden.
   for (const [x, z, h] of [[-55, -35, 12], [-59, -31, 9],
     [-19, 28, 14], [-9, 41, 10], [-12, 52, 7]]) tree(x, z, h)
-  tree(6, 17, 5, true)
 
   function border(x, z, dx, dz, hedge = false, y = -0.15) {
     const n = Math.ceil(Math.hypot(dx, dz) / (hedge ? 0.5 : 0.26))
@@ -436,10 +443,9 @@ export function createGarden(model) {
   border(5.6, -13.6, 9, 0)
   border(4, -12.95, 10, 0)
   border(5.8, -9.5, 3.5, 0)
-  border(1, 18.8, 15, 0, false, 0.49)
   border(15.2, -20, 0, 6)
-  border(-15, 20.8, 31, 0, true, -0.15)
-  border(39, -28, 0, 52, true, 0.4)
+  border(-15, 20.8, 13.7, 0, true, -0.15)
+  border(39, -28, 0, 30, true, 0.4)
   border(-22.6, -28.3, 20.5, 0, false, -0.21)
   border(-22.8, -27.8, 21, 0, false, -0.21)
   border(-14.7, 30, 11, 0, true)
@@ -518,6 +524,15 @@ export function createGarden(model) {
   }
   for (let x = -78; x < -49.55; x += 0.27) {
     cloud(x, 1.05 + driveOffset(x), 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
+  }
+  // Clipped yew and flowering borders frame the pool without blocking the steps.
+  for (const [x, z, dx, dz] of [
+    [20.3, -9.32, 15.2, 0], [35.74, -8.8, 0, 13.4], [16.72, -7.4, 0, 12],
+    [17, 4.94, 5, 0], [29.8, 4.94, 5, 0]
+  ]) {
+    border(x, z, dx, dz, false, pool.deck)
+    for (let t = 0; t < 1; t += 3 / Math.hypot(dx, dz))
+      evergreen(x + t * dx, .98, z + t * dz, .92, 1.16, 0x516426)
   }
   const fieldMap = countryside({ tree, cloud, woods, branch })
   const land = ground(model, fieldMap)

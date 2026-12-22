@@ -182,17 +182,29 @@ function swatch(kind, random, noise) {
       fill('#afada9', '#dfa000', x + 7, 0, 4, height)
     }
   } else if (kind === 'gravel') {
-    fill('#a49882', '#45e000', 0, 0, width, height)
-    for (const colour of ['#807669', '#c8b596', '#e8dcc7', '#a4947d', '#b5a995', '#d6c7b0']) {
-      c.fillStyle = colour
+    // Cream limestone with occasional buff and grey chips. Paint each
+    // stone into both maps, wrapping chips that straddle a tile boundary.
+    fill('#c8b897', '#45e000', 0, 0, width, height)
+    const chips = ['#f6eedb', '#eadbbc', '#e2d2ae', '#f2e8d0', '#b7aa95', '#fff7e7']
+    const mix = generator(912)
+    for (let layer = 0; layer < 6; layer++) {
       h.fillStyle = pick(['#afda00', '#9bc600', '#72db00'])
       for (let i = 0; i < 4300; i++) {
         const x = random() * width, y = random() * height
-        const w = 2 + random() * 5, d = 2 + random() * 4
-        c.beginPath()
-        c.ellipse(x, y, w * 0.6, d * 0.6, random() * 3.14, 0, Math.PI * 2)
-        c.fill()
-        h.fillRect(x, y, w, d)
+        const w = 1.6 + random() * 3, d = 1.1 + random() * 2.4
+        const angle = random() * Math.PI
+        c.fillStyle = chips[Math.floor(mix() * chips.length)]
+        const dx = x < 5 ? width : x > width - 5 ? -width : 0
+        const dy = y < 5 ? height : y > height - 5 ? -height : 0
+        for (let col = 0; col <= (dx ? 1 : 0); col++) {
+          for (let row = 0; row <= (dy ? 1 : 0); row++) {
+            for (const ctx of [c, h]) {
+              ctx.beginPath()
+              ctx.ellipse(x + col * dx, y + row * dy, w, d, angle, 0, Math.PI * 2)
+              ctx.fill()
+            }
+          }
+        }
       }
     }
   } else if (kind === 'paving') {
