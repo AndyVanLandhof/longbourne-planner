@@ -103,6 +103,14 @@ const glass = `
       float sheen = mix(.29, (ultraGlass ? .72 : .55) + .1 * smoothstep(.05, .28, mirror.y), outsideView);
       diffuseColor.a = mix(sheen, .94, grazing);
       outgoingLight = daylight * mix(.54, .97, grazing) + vec3(.015, .01, .004);
+      // Seen from the glazed link, these panes reflect the opposite
+      // stair wall and ceiling. The outdoor probe puts a false horizon here.
+      if(surface.x > -15.2 && surface.x < -4.2 && surface.z > -1.45 && surface.z < -.85 && eye.z > 0.){
+        float wallY = surface.y + mirror.y*(1.68-surface.z)/max(.01,mirror.z);
+        vec3 reflected = mix(vec3(.23,.16,.10),vec3(.56,.45,.32),smoothstep(.1,1.4,wallY));
+        outgoingLight = reflected * (1.-.42*smoothstep(2.1,2.65,wallY));
+        diffuseColor.a = .055 + .41*grazing;
+      }
     }
   #else
     vec3 room = vec3(.019,.017,.014);

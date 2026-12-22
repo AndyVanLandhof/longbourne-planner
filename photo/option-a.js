@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { glazedLink } from './link.js'
 import { curtain, cushion, throwOver } from './textiles.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -239,7 +240,7 @@ export function optionA(course, samples = {}) {
       }
     }
     geo['rotate' + axis](angle)
-    if (m === stone) {
+    if (m === stone || m.userData.linkFinish === 'stone') {
       const { uv, position: p } = geo.attributes
       for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x) / 2.4, (p.getZ(i) + z) / 2.4)
     }
@@ -401,11 +402,9 @@ export function optionA(course, samples = {}) {
   const painting = print(samples.art, 0xfff4df)
   // Cover the former pool and continue the hall floor through to the link.
   box(stone, 0.9, -0.06, -1.52, 8.18, 0.16, 17.49)
-  box(stone, -9.48, -0.04, 0.405, 12.64, 0.12, 2.55)
-  box(plaster, -11.02, 0.54, 1.79, 5.58, 1.08, 0.19)
-  box(oak, -11.02, 1.12, 1.79, 5.62, 0.08, 0.24)
-  for (let i = 0; i < 5; i++) cyl(lamp, -14 + i * 2.25, 2.36, 0.3, 0.066, 0.04)
-  box(plaster, -9.48, 2.414, 0.405, 12.64, 0.08, 2.55)
+  const roomSeed = seed
+  glazedLink({ box, cyl, add, mat, oak, stone, brass, iron, lamp, cream, painting, rand })
+  seed = roomSeed
   box(cream, 2.17, 0.48, -0.21, 0.78, 0.94, 0.78)
   cyl(dark, 2.17, 0.975, -0.21, 0.29, 0.05)
   for (let i = 0; i < 3; i++)
@@ -419,11 +418,9 @@ export function optionA(course, samples = {}) {
       1.34,
       -0.21
     )
-  for (let i = 0; i < 8; i++)
-    for (const z of [-0.31, 0.89]) box(iron, -14.4 + i * 1.2, 0.0206, z, 0.083, 0.001, 0.083, 0, PI / 4)
-  planter(-8.18, 0.02, -0.54, 1.08)
   picture(-7.15, 1.53, 1.68, 1.16, 0.91, PI)
-  light(-6, 2, 0.42, 5, 5)
+  light(-6, 2.3, 0.42, 5, 5)
+  light(-10.9, 2.024, 2.91, 0.74, 2.4)
   flush('Glazed link')
   // Library wall and seating group, leaving a passage on the link side.
   // Opening in the return to the left of the library.

@@ -85,6 +85,19 @@ test('the hall bridges the old pool, the simulator sits on the ground floor and 
     return cast.intersectObject(model).filter((h) => !h.object.material.isMeshBasicMaterial)
   }
   assert.ok(Math.abs(down(-0.84, -4.86)[0].point.y - 0.02) < 0.001)
+  // The link finish stops at the stair guard. No floor or handrail
+  // should bridge the flight, and the walking line must remain clear.
+  const passage = model.getObjectByName('Glazed link')
+  assert.equal(down(-11, 0.41)[0].object.material.userData.linkFinish, 'stone')
+  assert.equal(down(-11, 2.8).length, 0)
+  const along = new Raycaster(new Vector3(-14.94, 1.65, 0.41), new Vector3(1, 0, 0), 0, 11)
+  assert.equal(along.intersectObject(passage).length, 0)
+  for (const x of [-13.407, -9.707, -6.007]) {
+    const opening = new Raycaster(new Vector3(x, 1.65, 0.41), new Vector3(0, 0, -1), 0, 2)
+    assert.equal(opening.intersectObject(passage).length, 0)
+    opening.ray.origin.y = 2.19
+    assert.equal(opening.intersectObject(passage)[0].object.material.userData.linkFinish, 'lime')
+  }
   assert.equal(down(-3.6, 4.45)[0].object.parent.name, 'Golf simulator')
   const pool = down(8.8, 3)
   assert.ok(pool[0].object.material.transparent)

@@ -49,7 +49,14 @@ const gather = `
 
   void main() {
     vec3 rgb = texture2D(colour, vUv).rgb;
-    gl_FragColor = vec4(rgb * visibility(pointAt(vUv)), weight);
+    // One invalid half-float sample can contaminate all eight passes and
+    // adjacent pixels during filtering. Recover it before accumulation.
+    if (!all(lessThan(abs(rgb), vec3(65000.)))) {
+      rgb = texture2D(colour, vUv + pixel * vec2(2., 1.)).rgb;
+      if (!all(lessThan(abs(rgb), vec3(65000.)))) rgb = vec3(.3);
+    }
+    float ao = visibility(pointAt(vUv));
+    gl_FragColor = vec4(clamp(rgb, 0., 32.) * (ao >= 0. && ao <= 1. ? ao : 1.), weight);
   }`
 
 // Blend in linear light. The HDR buffers are allocated only when a

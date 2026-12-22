@@ -7,6 +7,7 @@ import { finishes } from './finishes.js'
 import { addHouse } from './house.js'
 import { addCottage } from './cottage.js'
 import { addReflections } from './glazing.js'
+import { linkLighting } from './link.js'
 import { addOcclusion } from './occlusion.js'
 import { createGarden } from './garden.js'
 import { refinement } from './refinement.js'
@@ -390,6 +391,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     trackResources(model)
     const occlusion = addOcclusion(model, garden, [timber.material])
     if (occlusion) textures.add(occlusion)
+    linkLighting(model)
     setWeathering = palette.weathering(dome.material.uniforms.grain.value)
     trackResources(garden)
     scene.add(garden, dome)
