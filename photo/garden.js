@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { aphrodite, replacedInCourt, statueSite } from './aphrodite.js'
 import { poolWallZ } from './fence-route.js'
 import { pool, hedgeRuns, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
@@ -195,7 +196,7 @@ function terraces(group, model, random) {
       group.userData.contextSlab = node
     }
   })
-  group.userData.oldPlots = model.children.filter(supersededGarden)
+  group.userData.oldPlots = model.children.filter(node => supersededGarden(node) || replacedInCourt(node))
   for (const plot of group.userData.oldPlots) plot.visible = false
   addPoolGarden(group, materials)
   const brick = materials.brick.clone()
@@ -236,6 +237,11 @@ function terraces(group, model, random) {
     if (!byMaterial.has(material)) byMaterial.set(material, [])
     byMaterial.get(material).push(geometry)
   }
+  // Turf over the reflecting channel, its stone border and the old pedestal.
+  block(materials.grass, 12.51, -2.725, 1.5, 10.81, -.32, -.149)
+  block(materials.grass, 13.825, .19, 1.13, .56, -.32, -.149)
+  block(materials.grass, 14.785, .2, .79, 1, -.32, -.149)
+  group.add(aphrodite())
   // Retain the garage court return and the lawn beyond the west pool wall.
   block(materials.brick, -8.54, 19.81, 14.48, .2, -.15, .65)
   block(materials.grass, 26.38, -21.46, 20.38, 13.38, .19, .49)
@@ -566,6 +572,7 @@ export function createGarden(model) {
   addLane(group, level, tree, cloud)
   addBoundary(group, hedgeMap, { cloud, contact, tree, evergreen })
   addWillow(group, contact, cloud)
+  contact(statueSite.x, statueSite.y, statueSite.z, 1.6)
   addForecourt(group, contact)
   mature.build()
   batches.forEach(draw => draw())

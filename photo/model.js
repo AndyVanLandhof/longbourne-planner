@@ -347,7 +347,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     reflections.show(visible, detailed)
     garden.visible = visible
     if (garden.userData.contextSlab) garden.userData.contextSlab.visible = !visible
-    for (const plot of garden.userData.oldPlots) plot.visible = !visible
+    for (const plot of garden.userData.oldPlots) plot.visible = !visible && (!plot.userData.tree || trees.checked)
     planting.disabled = !showSite
     schedule()
   }
@@ -363,7 +363,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
   }
 
   function greenery() {
-    model.traverse(n => { if (n.userData.tree) n.visible = trees.checked })
+    model.traverse(n => { if (n.userData.tree) n.visible = trees.checked && !(garden.visible && garden.userData.oldPlots.includes(n)) })
     renderer.shadowMap.needsUpdate = true
     clearSelection()
   }

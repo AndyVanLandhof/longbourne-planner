@@ -6,6 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 // Horizontal field of view keeps the same building frontage on different screens.
 const eyeHeight = 1.65
 const views = {
+  aphrodite: { eye: [5.92, 1.46, -6.86], target: [8.2, 1.02, -5.33], fov: 89 },
+  northwindow: { eye: [4.43, 1.65, -5.87], target: [8.2, 1.25, -5.33], fov: 84, walk: true },
   pool: { eye: [3.2, 12.8, -17.8], target: [23.8, .85, -4.4], fov: 66 },
   barnpool: { eye: [5.1, 1.5, -11.58], target: [24, 1.06, -4.4], fov: 59, walk: true },
   poolwest: { eye: [23, 2.14, 5.6], target: [23, 1.22, -14.6], fov: 79, walk: true },
@@ -52,7 +54,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
+export const landscapeViews = new Set(['aphrodite', 'northwindow', 'poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'
