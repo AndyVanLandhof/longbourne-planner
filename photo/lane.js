@@ -1,13 +1,5 @@
 import * as THREE from 'three'
-
-// The lane follows the bends in the overhead reference. Local +X is north
-// along the house and +Z points out of its east-facing front door.
-const bends = [
-  [-490, -63], [-320, -24], [-233, -26], [-171, -9], [-130, -12],
-  [-106, -1], [-102, 2], [-94, 8], [-84, 18.9], [-76, 24], [-60, 37],
-  [-48, 47], [-35, 57], [-30, 66], [-24, 71], [-8, 74],
-  [17, 83], [59, 92], [96, 115], [167, 124], [219, 144], [318, 137], [485, 158], [552, 189], [607, 246]
-]
+import { laneBends } from './district.js'
 
 function mesh(positions, colors, uvs, indices, material) {
   const geometry = new THREE.BufferGeometry()
@@ -20,7 +12,7 @@ function mesh(positions, colors, uvs, indices, material) {
 }
 
 export function addLane(group, level, tree, cloud) {
-  const centre = new THREE.CatmullRomCurve3(bends.map(([x, z]) => new THREE.Vector3(x, 0, z)))
+  const centre = new THREE.CatmullRomCurve3(laneBends.map(([x, z]) => new THREE.Vector3(x, 0, z)))
   centre.arcLengthDivisions = 1600
   const length = centre.getLength()
   let seed = 14
@@ -170,7 +162,7 @@ export function addLane(group, level, tree, cloud) {
   verge(group, level, random, map)
 
   for (const [x, z, h] of [[-117,-4,10],[-92,16,8],[-70,33,10],[-49,40,9],
-    [-37,62,12],[-12,78,9],[22,88,9],[62,88,12],[102,123,8]]) tree(x, z, h)
+    [-37,62,12],[-12,78,9],[22,108,9],[62,135,12],[102,131,8]]) tree(x, z, h)
 }
 
 // Rough oak markers with weathered caps, and the dark pole on the outside

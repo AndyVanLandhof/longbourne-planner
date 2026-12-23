@@ -56,7 +56,7 @@ export function mount(host, api, activation) {
   } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
     $('quality').value = 'high';
   }
-  if (['drive', 'poodle', 'aphrodite', 'northwindow', 'barnpool', 'poolwest', 'pool', 'poolside'].includes(initial)) jump = initial;
+  if (['district', 'hanger', 'country', 'setting', 'slope', 'drive', 'poodle', 'aphrodite', 'northwindow', 'barnpool', 'poolwest', 'pool', 'poolside'].includes(initial)) jump = initial;
   if (initial === 'photoreal') {
     $('quality').value = 'photoreal';
     room = jump = 'sitting';

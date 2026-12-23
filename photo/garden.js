@@ -385,7 +385,9 @@ export function createGarden(model) {
     const rotation = random() * PI
     for (let i = 0; i < count; i++) {
       const limit = draw === leaves ? 0.65 : 0.12
-      const tilt = i === 3 ? between(0.78, 1.38) : between(-limit, limit)
+      // Include a top surface on the two-plane crowns for aerial views.
+      const canopy = i === 3 || (draw === woods && count === 2 && i === 1)
+      const tilt = canopy ? between(0.78, 1.38) : between(-limit, limit)
       pos.rotation.set(tilt, rotation + i * PI / 3, between(-0.2, 0.2), 'YXZ')
       draw(tint)
     }
@@ -565,7 +567,7 @@ export function createGarden(model) {
     for (let t = 0; t < 1; t += 3 / Math.hypot(dx, dz))
       evergreen(x + t * dx, .98, z + t * dz, .92, 1.16, 0x516426)
   }
-  const fieldMap = countryside({ tree, cloud, woods, branch })
+  const fieldMap = countryside({ group, tree, cloud, woods, branch })
   const land = ground(model, fieldMap)
   group.userData.land = land
   group.add(land)

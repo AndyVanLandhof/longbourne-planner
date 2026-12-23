@@ -1,3 +1,4 @@
+import { relief } from './relief.js'
 import { poolWallZ } from './fence-route.js'
 
 // Model coordinates in metres, relative to the ground floor. The house axes
@@ -6,7 +7,6 @@ const { sin, cos, min, max, abs } = Math
 const houseX = -35.386, houseZ = -3.683
 const angle = 33 * Math.PI / 180
 export const north = [cos(angle), sin(angle)]
-export const ridgeHeight = 300 * .3048
 const slope = Math.tan(10 * Math.PI / 180)
 
 function smooth(x, a, b) {
@@ -22,17 +22,6 @@ export function bearing(x, z) {
 
 export function fromBearing(n, e) {
   return [n * north[0] - e * north[1] + houseX, n * north[1] + e * north[0] + houseZ]
-}
-
-// Ashford Hanger's relative height is known. The viewing distance, lateral
-// extent and profile are visual estimates, shared by the land and treeline.
-export function crest(e) {
-  return 820 + 38 * sin(e / 135) + 16 * sin(e / 54)
-}
-
-export function hanger(n, e) {
-  const d = n - crest(e)
-  return smooth(d, -244, -15) * (1 - smooth(d, 72, 336)) * (1 - smooth(abs(e), 493, 970))
 }
 
 export function westEdge(x) {
@@ -60,7 +49,7 @@ export function level(x, z) {
   const bank = smooth(x, 16, 18) * (1 - smooth(x, 38, 47)) * (1 - smooth(abs(z), 32, 39))
   const run = max(0, westEdge(x) - z)
   // Keep the west field at ten degrees. Round off into the valley beyond it.
-  const drop = slope * (min(run, 130) + 38 * smooth(run, 130, 212))
+  const drop = slope * (min(run, 65) + 8 * (1 - Math.exp(-max(0, run - 65) / 8)))
   // Grade the front lawn and verges with the drive, blending into the
   // lower garden and then back into the fields beyond the lane.
   const grade = driveOffset(x) * smooth(x, -180, -110) * smooth(z, -32, -4)
@@ -68,16 +57,18 @@ export function level(x, z) {
   const base = -.218 + grade - 1.36 * lower * (1 - smooth(run, 80, 145)) + .64 * bank
   const rise = min(22, .038 * max(0, x - 38) + .018 * max(0, z - 68))
   const [n, e] = bearing(x, z)
-  const far = smooth(Math.hypot(x, z), 138, 500)
-  const rolls = 7 * sin(x / 69) * cos(z / 96) + 5 * sin((x + z) / 153) + 3 * cos(z / 41)
-  const pasture = base + rise - drop + far * (rolls + drop * .63)
-  const ridge = ridgeHeight + 5 * sin(e / 89) + 2 * sin(e / 29) - .09 * Math.max(0, n - crest(e))
+  const pasture = base + rise - drop
+  // Keep the close aerial and owner-specified west grade up to the lower
+  // slope. Beyond the boundary, join the wider map in geographic axes.
+  const blend = smooth(Math.hypot(n, e), 116, 211)
   // Estimated cut into the rising pasture. The grade meets the back face
   // of the retaining wall, then continues gently uphill to the copse.
   const behind = smooth(x, 31.53, 31.83) * (1 - smooth(x, 85, 125))
     * smooth(z, -21, -14.5) * (1 - smooth(z, 9, 17))
   const hillside = 1.42 + .038 * (x - 31.83)
-  return pasture + behind * (hillside - pasture) + hanger(n, e) * (ridge - pasture)
+  const site = pasture + behind * (hillside - pasture)
+  if (!blend) return site
+  return site + blend * (relief(n, e) - site)
 }
 
 // The raised garden slabs in the architect's model sit above the soil.

@@ -17,7 +17,8 @@ const views = {
   // original plan view. A small offset fixes the heading at the zenith.
   setting: { eye: [29 - .01 * north[0], 218, -31 - .01 * north[1]], target: [29, 0, -31], span: [224, 197] },
   country: { eye: [-137, 79, -133], target: [19, 0, -3], fov: 69 },
-  hanger: { eye: [-50, 16, -43], target: [95, 5, 16], fov: 77 },
+  district: { eye: [120 - .01 * north[0], 930, -95 - .01 * north[1]], target: [120, 0, -95], span: [1590, 1110] },
+  hanger: { eye: [-50, 24, -43], target: [95, 28, 16], fov: 84 },
   slope: { eye: [-107, 12, -65], target: [-5, -9, -50], fov: 84 },
   gates: { eye: [-88.5, driveHeight(-88.5) + eyeHeight, 14], target: [-78.5, driveHeight(-78.5) + 1.61, 13.38], fov: 85 },
   front: { eye: [-77.95, driveHeight(-77.95) + eyeHeight, 14.89], target: [-64.5, driveHeight(-64.5) + 1.4, 27.65], fov: 82 },
@@ -54,7 +55,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['aphrodite', 'northwindow', 'poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
+export const landscapeViews = new Set(['aphrodite', 'northwindow', 'poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'district', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'

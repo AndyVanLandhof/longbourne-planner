@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bearing, crest, fromBearing, level, walkingLevel, westEdge } from '../photo/terrain.js'
+import { bearing, fromBearing, level, walkingLevel, westEdge } from '../photo/terrain.js'
+import { crest, hanger, mapBearing, houseDatum } from '../photo/relief.js'
+import { laneBends, woods } from '../photo/district.js'
 
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-6, `Expected ${expected}, got ${actual}`)
@@ -37,12 +39,36 @@ test('the camera and the west field descend together at ten degrees', () => {
   }
 })
 
-test('the ground rises gently to the north and north-east before the wooded ridge', () => {
-  for (const ratio of [0, 1]) {
-    const rise = level(...fromBearing(160, 160 * ratio)) - level(...fromBearing(90, 90 * ratio))
-    assert.ok(rise > 0 && rise < 5)
+test('the wooded face runs south-west to north-east and flattens into the plateau', () => {
+  for (const [e, foot, top] of [[-390, 278, 512], [0, 503, 776], [270, 763, 952]]) {
+    const at = n => level(...fromBearing(n,e)) + houseDatum
+    assert.ok(Math.abs(crest(e) - top) < 20)
+    assert.ok(at(foot) > 120 && at(foot) < 140)
+    assert.ok(at(top) >= 210 && at(top) <= 225)
+    assert.ok(at(top + 175) > 195)
+    assert.equal(hanger((foot + top) / 2, e), 1)
+    assert.equal(hanger(foot - 60, e), 0)
   }
-  near(level(...fromBearing(crest(0), 0)), 91.44)
+})
+
+test('Home Copse rises above the house, the western hollow and Soal Farm', () => {
+  const height = (u,v) => level(...fromBearing(...mapBearing(u,v))) + houseDatum
+  const home = height(850,736)
+  assert.ok(home > houseDatum && home < houseDatum + 6)
+  assert.ok(height(750,845) < 101 && height(575,845) > 109)
+  assert.ok(height(1100,845) < 101 && height(1260,845) < 95)
+  assert.ok(height(905,1030) < 100)
+  const [n,e] = bearing(...woods[0][0])
+  assert.ok(n > 40 && n < 55 && e < -60 && e > -80)
+})
+
+test('Lythe Lane bends past the gate, then turns towards the foot of the scarp', () => {
+  const path = laneBends.map(p => bearing(...p))
+  const [south, east] = path[0], [north, west] = path.at(-1)
+  assert.ok(south < -240 && east > 240)
+  assert.ok(path.some(([n,e]) => Math.abs(n) < 5 && e > 40 && e < 55))
+  assert.ok(path.some(([n,e]) => n > 140 && e > 55))
+  assert.ok(north > 420 && west < -90 && hanger(north, west) > 0)
 })
 
 test('walking surfaces follow the court, loggia, terrace steps and lower lawn', () => {
@@ -78,4 +104,17 @@ test('the drive falls gently from the level court through the gates to the lane'
     near(level(x, 10.12), level(x, 17.93))
   }
   near(walkingLevel(-78.5, 11.5), walkingLevel(-78.5, 14))
+})
+
+test('the garden meets the mapped fields continuously along every bearing', () => {
+  for (let degrees = 0; degrees < 360; degrees += 5) {
+    const a = degrees * Math.PI / 180
+    const height = r => level(...fromBearing(r * Math.cos(a), r * Math.sin(a)))
+    let last = height(115)
+    for (let r = 116; r <= 215; r++) {
+      const y = height(r)
+      assert.ok(Math.abs(y - last) < .35, `Step at ${degrees}°, ${r} m`)
+      last = y
+    }
+  }
 })
