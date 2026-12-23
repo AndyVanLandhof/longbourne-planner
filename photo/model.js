@@ -444,7 +444,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     landmarks.push(...garden.children.filter(n => n.userData.location))
     timber = timberOption(model, swatches.oak)
     clearPoolScheme(model)
-    model.add(optionA(course, swatches))
+    model.add(optionA(course, swatches, palette.beams))
     trackResources(model)
     const occlusion = addOcclusion(model, garden, [timber.material])
     if (occlusion) textures.add(occlusion)

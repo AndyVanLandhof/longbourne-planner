@@ -1,3 +1,4 @@
+import { neutralCream } from './interior-finishes.js'
 import * as T from 'three'
 
 // The three 3.5 m doors face a deep covered terrace. Approximate the light
@@ -69,7 +70,7 @@ export function linkLighting(model) {
 }
 
 export function glazedLink({ box, cyl, add, mat, oak, stone, brass, iron, lamp, cream, painting, rand }) {
-  const plaster = mat(0xede2d1, { userData: { linkFinish: 'lime' } })
+  const plaster = mat(neutralCream, { roughness: 0.94, userData: { linkFinish: 'lime' } })
   const trim = mat(0xf8ecdb, { userData: { linkFinish: 'trim' } })
   const flags = stone.clone()
   flags.userData.linkFinish = 'stone'

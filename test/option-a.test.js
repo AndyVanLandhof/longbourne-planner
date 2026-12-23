@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { BoxGeometry, Group, Mesh, Raycaster, Vector3 } from 'three'
 import { clearPoolScheme, optionA } from '../photo/option-a.js'
+import { neutralCream } from '../photo/interior-finishes.js'
 import { rooms } from '../photo/scenes.js'
 import { navigation } from '../photo/navigation.js'
 import { walkingLevel } from '../photo/terrain.js'
@@ -80,6 +81,22 @@ test('the hall bridges the old pool, the simulator sits on the ground floor and 
   })
   const model = optionA()
   model.updateMatrixWorld()
+  const library = model.getObjectByName('Sitting room')
+  const beams = library.children.find(m => m.material.name === 'Natural oak beams').material
+  assert.ok(beams.map && beams.bumpMap)
+  assert.ok(beams.roughness >= .85)
+  assert.ok(library.children.some(m => m.material.map && m.material.color.getHex() === 0xc39062))
+  const walls = []
+  model.traverse(node => {
+    const m = node.material
+    if (m?.name === 'Cream plaster' || m?.userData.linkFinish === 'lime') walls.push(m)
+  })
+  assert.ok(walls.length >= 3)
+  for (const wall of walls) {
+    assert.equal(wall.color.getHex(), neutralCream)
+    assert.equal(wall.map, null)
+    assert.equal(wall.bumpMap, null)
+  }
   function down(x, z) {
     const cast = new Raycaster(new Vector3(x, 1.65, z), new Vector3(0, -1, 0))
     return cast.intersectObject(model).filter((h) => !h.object.material.isMeshBasicMaterial)

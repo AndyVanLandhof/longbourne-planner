@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { naturalOak, neutralCream } from './interior-finishes.js'
 import { glazedLink } from './link.js'
 import { curtain, cushion, throwOver } from './textiles.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -56,7 +57,7 @@ export function clearPoolScheme(model) {
 
 // Each room is batched by finish. All dimensions are metres in the survey
 // axes, with the arched west doors at z=-10.6 and the finished floor at 0.
-export function optionA(course, samples = {}) {
+export function optionA(course, samples = {}, beams = naturalOak()) {
   const group = new T.Group()
   group.name = 'Option A'
   let seed = 847
@@ -180,7 +181,7 @@ export function optionA(course, samples = {}) {
       c.fillRect(x - 32, y - 32, 64, 64)
     }
   })
-  const plaster = mat(0xfff5e8, { map: lime, bumpMap: lime, bumpScale: 0.003 }),
+  const plaster = mat(neutralCream, { name: 'Cream plaster', roughness: 0.94 }),
     cream = mat(0xfff5df),
     iron = mat(0x222527),
     brass = mat(0xc69852, { metalness: 0.68, roughness: 0.3 })
@@ -227,15 +228,16 @@ export function optionA(course, samples = {}) {
   function box(m, x, y, z, w, h, d, r = 0, angle = 0, axis = 'Y') {
     const geo = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d)
     // Align grain to the length of the board. Scale upholstery by metres.
-    if (m.map === grain || m.map === weave || m.map === lime) {
+    const timber = m === beams || m.map === grain
+    if (timber || m.map === weave || m.map === lime) {
       const { position: p, normal: n, uv } = geo.attributes
-      const scale = m.map === weave ? 2.2 : m.map === grain ? 0.7 : 0.5
+      const scale = m.map === weave ? 2.2 : timber ? 0.7 : 0.5
       for (let i = 0; i < p.count; i++) {
         const top = Math.abs(n.getY(i)) > 0.7,
           end = Math.abs(n.getX(i)) > 0.7
         const a = end ? p.getZ(i) : p.getX(i),
           b = top ? p.getZ(i) : p.getY(i)
-        const upright = m.map === grain && (top ? d > w : h > (end ? d : w))
+        const upright = timber && (top ? d > w : h > (end ? d : w))
         uv.setXY(i, scale * (upright ? b : a) + x, scale * (upright ? a : b) + z)
       }
     }
@@ -475,19 +477,19 @@ export function optionA(course, samples = {}) {
   }
   for (let i = 0; i <= 8; i++) box(oak, -1.247 + i * 0.774, 1.66, -3.45, 0.045, 2.05, 0.47)
   for (const z of [-5.4, -1.55, -9.91]) {
-    box(oak, 0.9, 2.97, z, 8.18, 0.2, 0.2)
-    box(oak, 0.9, 3.75, z, 0.17, 1.56, 0.18)
-    for (const s of [-1, 1]) box(oak, 0.9 + s * 1.95, 3.79, z, 4.26, 0.16, 0.18, 0, -s * 0.38, 'Z')
+    box(beams, 0.9, 2.97, z, 8.18, 0.2, 0.2)
+    box(beams, 0.9, 3.75, z, 0.17, 1.56, 0.18)
+    for (const s of [-1, 1]) box(beams, 0.9 + s * 1.95, 3.79, z, 4.26, 0.16, 0.18, 0, -s * 0.38, 'Z')
   }
   // Limewashed roof lining, common rafters and wind braces between trusses.
   for (const side of [-1, 1]) {
     const x = 0.9 + side * 3.25
     box(plaster, x, 3.15, -6.13, 2.24, 0.048, 8.16, 0, -side * 0.743, 'Z')
-    for (let i = 0; i < 14; i++) box(oak, x, 3.07, -10.04 + i * 0.61, 2.21, 0.122, 0.095, 0, -side * 0.743, 'Z')
-    for (const z of [-5.4, -9.91]) box(oak, 0.9 + side * 0.64, 3.715, z, 1.8, 0.115, 0.13, 0, side * 0.78, 'Z')
+    for (let i = 0; i < 14; i++) box(beams, x, 3.07, -10.04 + i * 0.61, 2.21, 0.122, 0.095, 0, -side * 0.743, 'Z')
+    for (const z of [-5.4, -9.91]) box(beams, 0.9 + side * 0.64, 3.715, z, 1.8, 0.115, 0.13, 0, side * 0.78, 'Z')
   }
   box(plaster, 0.9, 3.91, -6.13, 4.88, 0.06, 8.16)
-  for (let i = 0; i < 14; i++) box(oak, 0.9, 3.825, -10.04 + i * 0.61, 4.9, 0.112, 0.095)
+  for (let i = 0; i < 14; i++) box(beams, 0.9, 3.825, -10.04 + i * 0.61, 4.9, 0.112, 0.095)
   for (const z of [-6.57, -4.09]) curtain(add, drape, 4.78, z)
   box(iron, 4.78, 2.685, -5.33, 0.034, 0.034, 3.25)
   box(wine, 2.09, 0.032, -5.52, 4.58, 0.022, 3.4)

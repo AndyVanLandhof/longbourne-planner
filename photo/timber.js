@@ -1,4 +1,5 @@
 import { variation } from './samples.js'
+import { neutralCream } from './interior-finishes.js'
 import * as THREE from 'three'
 import { isLoggiaWall } from './masonry.js'
 
@@ -111,7 +112,7 @@ function clip(polygon, height, above) {
 const pitch = .15
 const warm = new THREE.Color(0xf7ede2)
 const stain = new THREE.Color(0xb3b3b6)
-const plaster = new THREE.Color(0xe9dfcd)
+const plaster = new THREE.Color(neutralCream)
 
 function timberGeometry(source, part) {
   const positions = [], colours = [], uvs = []

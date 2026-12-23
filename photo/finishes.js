@@ -1,3 +1,4 @@
+import { naturalOak, neutralCream, creamSwatch } from './interior-finishes.js'
 import * as THREE from 'three'
 import { dress, existingCover } from './aperture.js'
 import { isLoggiaWall, masonrySwatch } from './masonry.js'
@@ -304,6 +305,7 @@ export function project(mesh, kind, inside) {
 export function finishes(model, swatches = {}) {
   model.updateMatrixWorld(true)
   const surfaces = new Map()
+  const beams = naturalOak()
   const tint = (name, color, extra = {}) => {
     if (!surfaces.has(name)) surfaces.set(name, new THREE.MeshStandardMaterial({
       name, color, side: THREE.DoubleSide, roughness: 0.78, ...extra
@@ -386,7 +388,7 @@ export function finishes(model, swatches = {}) {
       ? [gableMap('map'), gableMap('bumpMap')]
       : swatch(kind, random, noise)
     if (kind === 'flint' || kind === 'gable') {
-      colour.fillStyle = '#e9dfcd'
+      colour.fillStyle = creamSwatch
       colour.resetTransform()
       colour.fillRect(0, 0, 4, 4)
       height.fillStyle = '#80eb00'
@@ -424,7 +426,13 @@ export function finishes(model, swatches = {}) {
         shader.fragmentShader = 'uniform bool weathered, ultraFinish, houseBrick; uniform sampler2D patina;\n' +
           shader.fragmentShader.replace('#include <map_fragment>', `
           #include <map_fragment>
-          if (weathered) {
+          // Interior faces use a fixed UV in the reserved plaster patch.
+          // Only exterior surfaces should receive mineral stains and rain.
+          bool plaster = false;
+          #ifdef USE_MAP
+            plaster = vMapUv.x > 0. && vMapUv.x < .003 && vMapUv.y > .996 && vMapUv.y < 1.;
+          #endif
+          if (weathered && !plaster) {
             vec3 p = cameraPosition - vViewPosition * mat3(viewMatrix);
             vec2 at = vec2(p.x + p.z * .63, p.y + .72 * p.z) / 256.;
             float patinaBase = texture2D(patina, at * 1.27).r;
@@ -472,7 +480,7 @@ export function finishes(model, swatches = {}) {
           : masonrySwatch(kind, random, surface, swatches[kind])
         if (kind !== 'arch') {
           // The inner leaves sample the same plaster patch at 1.5× resolution.
-          for (const [ctx, tint] of [[colour, '#e9dfcd'], [height, '#80eb00']]) {
+          for (const [ctx, tint] of [[colour, creamSwatch], [height, '#80eb00']]) {
             ctx.resetTransform()
             ctx.fillStyle = tint
             ctx.fillRect(0, 0, 6, 6)
@@ -536,7 +544,7 @@ export function finishes(model, swatches = {}) {
       const { min, max } = bounds
       const gable = min.z < -10 && max.z < -10 && max.y > 4
       const partition = Math.min(max.x - min.x, max.z - min.z) < 0.25
-      node.material = partition ? tint('plaster', 0xe4dac7) : finish(node, gable ? 'gable' : 'flint')
+      node.material = partition ? tint('plaster', neutralCream, { roughness: .94 }) : finish(node, gable ? 'gable' : 'flint')
       if (node.material.name === 'flint' && isLoggiaWall(owner.userData.guid)) {
         if (!surfaces.has('loggia')) surfaces.set('loggia', node.material.clone())
         node.material = surfaces.get('loggia')
@@ -561,6 +569,8 @@ export function finishes(model, swatches = {}) {
         transparent: true, opacity: 0.48, depthWrite: false, side: THREE.FrontSide,
         roughness: 0.12, metalness: 0.25, envMapIntensity: 1.35
       })
+    } else if (type === 'Beam' && layer === 'A_CEILINGS' && mat.name === 'Archicad F4437E72') {
+      node.material = beams
     } else if (mat.name === 'Archicad F4437E72' || mat.name === 'Archicad 26D47D30') {
       // Retain the architect's grain and joinery, softening the yellow cast.
       const beam = mat.name === 'Archicad F4437E72'
@@ -579,5 +589,5 @@ export function finishes(model, swatches = {}) {
     node.receiveShadow = true
     node.castShadow = !node.material.transparent
   })
-  return { brick: surfaces.get('brick'), sash: surfaces.get('sash'), setMasonry, weathering }
+  return { beams, brick: surfaces.get('brick'), sash: surfaces.get('sash'), setMasonry, weathering }
 }
