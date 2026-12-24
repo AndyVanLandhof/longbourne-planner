@@ -1,3 +1,5 @@
+import { northFace, southFace } from './pool-boundary.js'
+
 // Two open runs traced from the yellow markup. Metres in the house frame,
 // registered to the main roof, north lawn and cottage (about 5.7 px/m).
 // The endpoints in the woods and at the image edges are deliberately open.
@@ -24,7 +26,7 @@ export const northRun = [
   [44.6, -6.3], [39.2, -6.1], [38.2, -1.3], [38.7, 6.2], [38, 8.6],
   // The aerial predates the barn. Keep the return on the grass side of
   // the proposed retaining walls, clear of the barn and its rear doors.
-  [34.7, 9.2], [31.83, poolFenceZ], [15.89, poolFenceZ], [15, 9.6], [12.5, 11.95],
+  [northFace(poolFenceZ), poolFenceZ], [southFace, poolFenceZ], [15, 9.6], [12.5, 11.95],
   [5.4, 12], [2, 12.1], [.6, 12.6], [2.4, 15.8], [2.4, 19.71],
   [2.4, 20], [.1, 30.6], [-2.7, 38.1], [-4.2, 39.4], [-11.6, 41.8]
 ]

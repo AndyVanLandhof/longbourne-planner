@@ -30,7 +30,13 @@ test('Studio layers over the existing finishes and restores them when switched o
   const fabric = new T.MeshStandardMaterial()
   const mesh = new T.Mesh(new T.BoxGeometry(), fabric)
   mesh.position.set(2, 0.75, -5.5)
-  room.add(mesh)
+  // A roof shared with the garden can overlap the lighting volume.
+  const tiles = new T.MeshStandardMaterial({ name: 'tiles' })
+  const roof = new T.Mesh(mesh.geometry, tiles)
+  roof.position.copy(mesh.position)
+  room.add(mesh, roof)
+  garden.add(roof.clone())
+  const roofKey = tiles.customProgramCacheKey()
   model.add(room, joinery)
   const compile = (fabric.onBeforeCompile = (shader) => {
     shader.uniforms.ao = { value: true }
@@ -47,6 +53,15 @@ test('Studio layers over the existing finishes and restores them when switched o
   assert.equal(fabric.onBeforeCompile, compile)
   assert.equal(fabric.customProgramCacheKey(), key)
   assert.equal(joinery.visible, false)
+  for (let i = 0; i < 2; i++) {
+    const reset = studio(model, garden, null, texture)
+    const roofShader = { uniforms: {}, fragmentShader: '#include <map_fragment>' }
+    tiles.onBeforeCompile(roofShader)
+    assert.deepEqual(Object.keys(roofShader.uniforms), ['clayNoise'])
+    assert.equal(roofShader.fragmentShader.match(/uniform sampler2D clayNoise/g).length, 1)
+    reset()
+    assert.equal(tiles.customProgramCacheKey(), roofKey)
+  }
 })
 
 test('pool mirror matches the basin and captures once per camera pose', async () => {

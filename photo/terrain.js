@@ -1,3 +1,4 @@
+import { northFace, thickness, stairGaps, southFace } from './pool-boundary.js'
 import { relief } from './relief.js'
 import { poolWallZ } from './fence-route.js'
 
@@ -63,9 +64,10 @@ export function level(x, z) {
   const blend = smooth(Math.hypot(n, e), 116, 211)
   // Estimated cut into the rising pasture. The grade meets the back face
   // of the retaining wall, then continues gently uphill to the copse.
-  const behind = smooth(x, 31.53, 31.83) * (1 - smooth(x, 85, 125))
+  const face = northFace(z)
+  const behind = smooth(x, face - thickness, face) * (1 - smooth(x, 85, 125))
     * smooth(z, -21, -14.5) * (1 - smooth(z, 9, 17))
-  const hillside = 1.42 + .038 * (x - 31.83)
+  const hillside = 1.42 + .038 * (x - face)
   const site = pasture + behind * (hillside - pasture)
   if (!blend) return site
   return site + blend * (relief(n, e) - site)
@@ -74,10 +76,9 @@ export function level(x, z) {
 // The raised garden slabs in the architect's model sit above the soil.
 // The fence and camera must both stand on the finished turf.
 export function lawnLevel(x, z) {
-  if (x >= 31.83 && z >= -14.77 && z <= 9) return level(x, z)
-  if (x >= 15.89 && x < 31.83 && z >= 5.83 && z < poolWallZ) return .49
+  if (x >= northFace(z) && z >= -28.15 && z <= 9) return level(x, z)
+  if (x >= southFace && x < northFace(z) && z >= 5.83 && z < poolWallZ) return .49
   if (x >= 16.19 && x <= 36.57 && z >= -28.15 && z <= 6.83) return .49
-  if (x >= 14.99 && x < 16.19 && z >= -12.21 && z <= -10.06) return -.15 + .64 * smooth(x, 14.99, 16.19)
   return level(x, z)
 }
 
@@ -91,6 +92,10 @@ export function walkingLevel(x, z) {
   if (inHouse || inBarn || wing || link) return 0
   if (x >= -15.81 && x < -3.6 && z >= -5.78 && z < -.92) return -.02
 
+  // The imported flights have three 300 mm treads, then the landing
+  // within the wall. Ramp the eye over the risers before the lawn override.
+  if (x >= 14.99 && x < 16.19 && stairGaps.some(([a,b]) => z >= a && z <= b))
+    return -.15 + .64 * smooth(x, 14.99, southFace)
   const ground = lawnLevel(x, z)
   if (abs(x + 35.38) < 1.8 && z < -15 && z > -17.4)
     return -.15 + (ground + .15) * smooth(-z, 15.1, 17.4)

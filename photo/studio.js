@@ -111,6 +111,9 @@ export function studio(model, garden, noise, texture) {
     }
     m.needsUpdate = true
     restore.push(() => {
+      // Three keeps one uniform table per material even across programs.
+      // Drop the cached programs before changing the sampler layout.
+      m.dispose()
       m.onBeforeCompile = compile
       m.customProgramCacheKey = key
       m.needsUpdate = true
@@ -126,7 +129,7 @@ export function studio(model, garden, noise, texture) {
       const m = node.material
       if (!m?.isMeshStandardMaterial || m.transparent || m.userData.glazing || node.isInstancedMesh) return
       if (m.name === 'tiles') tiles.add(m)
-      if (m.name === 'grass') lawns.add(m)
+      else if (m.name === 'grass') lawns.add(m)
       else if (group === model && box.setFromObject(node).intersectsBox(room)) surfaces.add(m)
     })
   for (const m of surfaces) patch(m, probes, 'roomLight', texture, '#include <opaque_fragment>', relight)
@@ -182,7 +185,7 @@ export function studio(model, garden, noise, texture) {
       })
     }
   }
-  return () => restore.forEach((undo) => undo())
+  return () => restore.reverse().forEach((undo) => undo())
 }
 
 // A bowed cluster catches light across several depths. A higher alpha

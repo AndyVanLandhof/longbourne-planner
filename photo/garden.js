@@ -1,7 +1,8 @@
+import { northFace, thickness, westHedge, southFace } from './pool-boundary.js'
 import * as THREE from 'three'
 import { aphrodite, replacedInCourt, statueSite } from './aphrodite.js'
 import { poolWallZ } from './fence-route.js'
-import { pool, hedgeRuns, addPoolGarden, supersededGarden } from './pool-garden.js'
+import { pool, addPoolGarden, supersededGarden } from './pool-garden.js'
 import { courtEdge, driveOffset, level } from './terrain.js'
 import { woodland } from './woodland.js'
 import { addForecourt } from './forecourt.js'
@@ -155,8 +156,8 @@ function ground(model, fieldMap) {
   // stays above the triangulated pasture on the steeper climb.
   const climb = []
   for (let x = 297; x <= 393; x += 12) climb.push(x)
-  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, 31.53, 31.83, pool.south, pool.north, ...climb])
-  const zs = coords(lower.min.z, lower.max.z, [.65, 5.67, pool.west, pool.east])
+  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, 34 - thickness, 34, pool.south, pool.north, ...climb])
+  const zs = coords(lower.min.z, lower.max.z, [.65, 5.67, -14.47, poolWallZ, pool.west, pool.east])
   const positions = [], uv = [], indices = []
   // The flat and sloping sections share turf UVs with the existing grass.
   const vertex = (x, y, z) => {
@@ -165,7 +166,12 @@ function ground(model, fieldMap) {
   }
   zs.forEach((z, j) => xs.forEach((x, i) => {
     const k = j * xs.length + i, l = k + xs.length
-    vertex(x, level(x, z), z)
+    // Move just the bank grid between two fixed rows. At the wall
+    // both faces are sampled exactly so no soil breaks through the flags.
+    const edge = northFace(Math.max(-21, Math.min(17,z)))
+    const ramp = x <= 34 - thickness ? (x-30)/(4-thickness) : x >= 34 ? (38-x)/4 : 1
+    const bankX = x + Math.max(0, ramp) * (edge - 34)
+    vertex(bankX, level(bankX, z), z)
     if (j >= zs.length - 1 || i >= xs.length - 1) return
     if (x >= lower.min.x && x < lower.max.x && z >= lower.min.z && z < lower.max.z) return
     if (x >= 7.575 && x < 9.725 && z >= .65 && z < 5.67) return // spa basin
@@ -248,10 +254,11 @@ function terraces(group, model, random) {
   group.add(aphrodite())
   // Retain the garage court return and the lawn beyond the west pool wall.
   block(materials.brick, -8.54, 19.81, 14.48, .2, -.15, .65)
-  block(materials.grass, 26.38, -21.46, 20.38, 13.38, .19, .49)
-  // Low box along the west lawn, below a seated sightline.
-  block(hedge, 23.71, -14.62, 15.64, .6, -.23, 1.06)
-  for (const [a, b] of hedgeRuns) block(hedge, 15.76, (a + b) / 2, .56, b - a, -.23, .625)
+  // Stop the raised lawn at the same line as the new retaining wall.
+  // The open west end retains its low clipped hedge.
+  const limit = northFace(westHedge)
+  block(materials.grass, (16.19+limit)/2, -21.46, limit-16.19, 13.38, .19, .49)
+  block(hedge, (southFace+limit)/2, westHedge, limit-southFace, .6, -.23, 1.06)
   // Terrace, forecourt, gravel drive with pale edging, and the return to
   // the garage. Retain the original slab beneath the conservatory opening.
   // Split at the west wall (z = -11.4). Leave the south return paved.
@@ -546,16 +553,8 @@ export function createGarden(model) {
   for (let x = -78; x < -49.55; x += 0.27) {
     cloud(x, 1.05 + driveOffset(x), 6.62, 0.48, 0.35, new THREE.Color(0x435823).multiplyScalar(between(0.8, 1.15)))
   }
-  // Root the box in the lower lawn, clipping it just above deck level.
-  for (const [a, b] of hedgeRuns) {
-    for (let z = a; z < b; z += .14) {
-      for (const x of [15.51, 15.75, 15.99])
-        cloud(x, .59, z, .27, .15, new THREE.Color(0x537020).multiplyScalar(between(.84, 1.25)))
-      for (let y = -.06; y < .56; y += .19)
-        cloud(15.48, y, z, .25, .27, new THREE.Color(0x42571b).multiplyScalar(between(.8, 1.23)))
-    }
-  }
-  for (let x = 15.9; x < 31.53; x += .14) {
+  // The west hedge alone remains. Both south flights now pass through arches.
+  for (let x = southFace; x < northFace(westHedge); x += .14) {
     for (const z of [-14.88, -14.62, -14.36])
       cloud(x, 1.03, z, .29, .18, new THREE.Color(0x537020).multiplyScalar(between(.84, 1.25)))
     for (const z of [-14.92, -14.32])
@@ -564,8 +563,8 @@ export function createGarden(model) {
   }
   // Flowering borders follow the fence and flank the pavilion.
   for (const [x, z, dx, dz] of [
-    [16.75, poolWallZ - .92, 14.15, 0],
-    [30.94, -1.2, 0, 5], [30.94, -13, 0, 5]
+    [16.75, poolWallZ - .92, northFace(poolWallZ)-17.6, 0],
+    [northFace(-1.2)-.92, -1.2, 0, 5], [northFace(-13)-.92, -13, 0, 5]
   ]) {
     border(x, z, dx, dz, false, pool.deck)
     for (let t = 0; t < 1; t += 3 / Math.hypot(dx, dz))

@@ -56,12 +56,12 @@ export function mount(host, api, activation) {
   } else if (!matchMedia('(pointer: coarse)').matches && !(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4)) {
     $('quality').value = 'high';
   }
-  if (['district', 'hanger', 'country', 'setting', 'slope', 'lythe', 'footpath', 'drive', 'poodle', 'aphrodite', 'northwindow', 'barnpool', 'poolwest', 'pool', 'poolside'].includes(initial)) jump = initial;
+  if (['district', 'hanger', 'country', 'setting', 'slope', 'lythe', 'footpath', 'drive', 'poodle', 'aphrodite', 'northwindow', 'barnpool', 'poolarch', 'poolwest', 'pool', 'poolside'].includes(initial)) jump = initial;
   if (initial === 'photoreal') {
     $('quality').value = 'photoreal';
     room = jump = 'sitting';
   }
-  const studio = initial?.match(/^studio(?:-(sitting|study|lawn|poolwest|garden))?$/);
+  const studio = initial?.match(/^studio(?:-(sitting|study|lawn|poolwest|pool|poolarch|barnpool|garden))?$/);
   if (studio) {
     $('quality').value = 'studio';
     jump = studio[1] || 'sitting';

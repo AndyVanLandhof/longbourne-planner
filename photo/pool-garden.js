@@ -1,3 +1,4 @@
+import { northFace, thickness, southFace, westHedge, stairGaps, wallHeight } from './pool-boundary.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { poolWallZ } from './fence-route.js'
@@ -16,12 +17,6 @@ export const pool = {
   east: originZ - local.start,
   deck: 0.49
 }
-export const hedgeRuns = [
-  [-14.47, -12.21],
-  [-10.06, 5.83],
-  [6.83, poolWallZ - 0.3]
-]
-
 // Replace only the raised garden plots and their low retaining walls in
 // landscape mode. The original BIMx elements remain available for inspection.
 export function supersededGarden(node) {
@@ -89,6 +84,7 @@ export function addPoolGarden(group, materials) {
     envMapIntensity: 1.65,
     depthWrite: false
   })
+  const pavilionShift = northFace((pool.west + pool.east) / 2 - 3.35) - thickness - originX - 5.65
   // The walls and pavilion interrupt the sky reflection at grazing angles.
   water.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -98,14 +94,14 @@ export function addPoolGarden(group, materials) {
       vec3 ray = reflect(normalize(p-cameraPosition),normal * mat3(viewMatrix));
       p.xz = vec2(${originZ}-p.z,p.x-${originX}.0);
       ray.xz = vec2(-ray.z,ray.x);
-      vec2 edge = mix(vec2(${insideEast.toFixed(3)},-9.86),vec2(36.27,5.53),step(vec2(0.),ray.xz));
+      vec2 edge = mix(vec2(${insideEast.toFixed(3)},-9.86),vec2(36.27,${(northFace(-4.3) - originX - thickness).toFixed(3)}),step(vec2(0.),ray.xz));
       vec2 dist = abs(edge-p.xz)/max(abs(ray.xz),vec2(.0001));
       float h = p.y + min(dist.x,dist.y)*ray.y;
       bool west = ray.x > 0. && dist.x <= dist.y;
-      bool hedge = west || (ray.z < 0. && dist.y < dist.x);
-      vec3 reflected = mix(vec3(.21,.095,.055),vec3(.68,.88,1.12),smoothstep(2.3,2.5,h));
-      if(hedge) reflected = mix(vec3(.05,.12,.025),vec3(.68,.88,1.12),smoothstep(.59,.66,h-(west ? .47 : 0.)));
-      vec3 hut = p + ray * (2.35-p.z)/max(.001,ray.z);
+      bool southWall = ray.z < 0. && dist.y < dist.x;
+      vec3 reflected = mix(vec3(.21,.095,.055),vec3(.68,.88,1.12),smoothstep(2.3,2.5,h-(southWall ? .48 : 0.)));
+      if(west) reflected = mix(vec3(.05,.12,.025),vec3(.68,.88,1.12),smoothstep(1.02,1.12,h));
+      vec3 hut = p + ray * (${(2.35 + pavilionShift).toFixed(4)}-p.z)/max(.001,ray.z);
       float dx = abs(hut.x-25.6);
       if(ray.z>0. && dx<3.2 && hut.y<3.65) {
         reflected = hut.y>3.1 ? vec3(.16,.061,.032) :
@@ -138,30 +134,115 @@ export function addPoolGarden(group, materials) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
     add(m, new T.TubeGeometry(path, 32, r, 10, false))
   }
-  // North retaining wall and east return. The outer brick face follows
-  // the fence, leaving only the radius of the timber posts.
-  function wall(x, z, w, d) {
-    box(brick, x, 1.05, z, w, 2.6, d)
-    box(coping, x, 2.4, z, w + 0.065, 0.1, d + 0.065)
-  }
-  wall((insideEast + 36.57) / 2, 5.68, 36.57 - insideEast, 0.3)
-  wall(insideEast - 0.15, -2.14, 0.3, 15.94)
-  const apron = 16.19 - insideEast
-  box(paving, insideEast + apron / 2, 0.12, -2.29, apron, 0.74, 15.64)
   const { start, end, front, back } = local
   const { deck } = pool
+  const outsideEast = insideEast - thickness
+  const south = southFace - originX
+  const west = originZ - westHedge - 0.15
+  const insideNorth = (u) => northFace(originZ - u) - thickness - originX
+
+  // Fit the back edge of each slab to the traced line. The pool, the
+  // straight east wall and all tread positions stay square to the barn.
+  function fitted(material, u0, u1, v0, v1, low, high) {
+    const g = new T.BoxGeometry(u1 - u0, high - low, 1).translate((u0 + u1) / 2, (high + low) / 2, 0)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const at = p.getZ(i) < 0 ? v0 : v1
+      p.setZ(i, typeof at === 'function' ? at(p.getX(i)) : at)
+    }
+    g.computeVertexNormals()
+    add(material, g)
+  }
+  const outsideNorth = (u) => insideNorth(u) + thickness
+  fitted(brick, outsideEast, west, insideNorth, outsideNorth, -0.25, 2.35)
+  fitted(coping, outsideEast, west, (u) => insideNorth(u) - 0.034, outsideNorth, 2.35, 2.45)
+  fitted(brick, outsideEast, insideEast, south + thickness, insideNorth, -0.25, 2.35)
+  fitted(coping, outsideEast, insideEast + 0.034, south + thickness, (u) => insideNorth(u) - 0.034, 2.35, 2.45)
+  fitted(paving, insideEast, start, south + thickness, insideNorth, -0.25, deck)
+  fitted(paving, end, west, south + thickness, insideNorth, -0.25, deck)
+  fitted(paving, start, end, south + thickness, front, -0.25, deck)
+  fitted(paving, start, end, back, insideNorth, -0.25, deck)
+
+  // Eight feet above the terrace including the stone cap. Build an actual
+  // segmental opening over each existing flight, with radial rubbed bricks,
+  // projecting limestone keys and springing blocks on both faces.
+  const top = deck + wallHeight
+  const cap = 0.076
+  const clay = [0x944c35, 0xa35037, 0x87402e, 0xab5939].map((c) => finish(c))
+  const lime = finish(0xd3bfa2)
+  function prism(m, points, v, depth) {
+    const shape = new T.Shape(points.map(([u, h]) => new T.Vector2(u, h)))
+    const geo = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, v)
+    // Match the indexed boxes in each material batch.
+    geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i))
+    add(m, geo)
+  }
+  let cursor = outsideEast
+  for (const [a, b] of [...stairGaps].reverse()) {
+    const left = originZ - b,
+      right = originZ - a
+    const mid = (left + right) / 2,
+      half = (right - left) / 2
+    const rise = half > 0.75 ? 0.31 : 0.22
+    const crown = top - cap - 0.175
+    const radius = (half * half + rise * rise) / (2 * rise)
+    const angle = Math.asin(half / radius)
+    const count = half > 0.75 ? 29 : 15
+    const arc = (i, offset = 0) => {
+      const t = angle * ((2 * i) / count - 1)
+      return [mid + (radius + offset) * Math.sin(t), crown - radius + (radius + offset) * Math.cos(t)]
+    }
+    fitted(brick, cursor, left, south, south + thickness, -0.25, top - cap)
+    cursor = right
+    prism(
+      brick,
+      [...Array.from({ length: count + 1 }, (_, i) => arc(i)), [right, top - cap], [left, top - cap]],
+      south,
+      thickness
+    )
+    fitted(paving, left, right, south, south + thickness, -0.15, deck)
+    for (const side of [-1, 1]) {
+      const face = side < 0 ? south : south + thickness
+      const ring = (m, i, j, h, depth) =>
+        prism(m, [arc(i), arc(j), arc(j, h), arc(i, h)], face + (side < 0 ? -0.001 - depth : 0.001), depth)
+      for (let i = 0; i < count; i++) {
+        ring(lime, i, i + 1, 0.154, 0.009)
+        const key = i === (count - 1) / 2
+        ring(
+          key ? coping : clay[(i * 7 + Math.floor(i / 3)) % 4],
+          i + 0.049,
+          i + 0.951,
+          key ? 0.175 : 0.154,
+          key ? 0.066 : 0.033
+        )
+      }
+      for (const sign of [-1, 1]) {
+        const jamb = mid + sign * (half + 0.125)
+        box(brick, jamb, (deck + crown - rise) / 2, face + side * 0.026, 0.25, crown - rise - deck, 0.052)
+        box(coping, jamb, crown - rise - 0.042, face + side * 0.043, 0.25, 0.084, 0.086)
+        box(coping, jamb, deck + 0.105, face + side * 0.043, 0.25, 0.21, 0.086)
+      }
+    }
+  }
+  // Continue above the retained 650 mm BIMx wall west of the broad steps.
+  fitted(brick, cursor, west, south, south + thickness, 0.65, top - cap)
+  const pieces = Math.ceil((west - outsideEast) / 0.85)
+  const length = (west - outsideEast) / pieces
+  for (let i = 0; i < pieces; i++)
+    box(
+      coping,
+      outsideEast + (i + 0.5) * length,
+      top - cap / 2,
+      south + thickness / 2,
+      length - 0.004,
+      cap,
+      thickness + 0.074
+    )
+
   const x = (start + end) / 2,
     z = (front + back) / 2,
     w = end - start,
     d = back - front
-  function flags(x0, x1, z0, z1) {
-    box(paving, (x0 + x1) / 2, deck - 0.15, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0)
-  }
-  flags(16.19, start, -9.86, 5.53)
-  flags(end, 36.27, -9.86, 5.53)
-  flags(start, end, -9.86, front)
-  flags(start, end, back, 5.53)
-  box(paving, 26.23, 0.12, -9.985, 20.08, 0.74, 0.25)
   for (const side of [-1, 1]) {
     for (let i = 0; i < 20; i++) box(coping, start + 0.375 + i * 0.75, deck, z + side * 2.65, 0.744, 0.045, 0.34)
     for (let i = 0; i < 8; i++) box(coping, x + side * 7.65, deck, z - 2.45 + i * 0.7, 0.34, 0.045, 0.695)
@@ -197,31 +278,35 @@ export function addPoolGarden(group, materials) {
   box(trim, 33.6, 0.9, z, 2.8, 0.1, 0.54)
   box(sage, 33.6, 0.952, z, 2.74, 0.009, 0.48)
 
+  // Keep the back eaves just inside the wall at its closest end.
+  function pavilion(m, u, h, v, ...size) {
+    box(m, u, h, v + pavilionShift, ...size)
+  }
   // Two private changing bays with a shaded oak bench between them.
-  box(brick, x, 1.77, 5.19, 6, 2.56, 0.2)
-  box(paving, x, 0.55, 3.3, 6, 0.12, 3.8)
+  pavilion(brick, x, 1.77, 5.19, 6, 2.56, 0.2)
+  pavilion(paving, x, 0.55, 3.3, 6, 0.12, 3.8)
   for (const sign of [-1, 1]) {
     const cx = x + sign * 2
-    for (const dx of [-0.94, 0.94]) box(brick, cx + dx, 1.81, 3.78, 0.12, 2.4, 2.68)
-    box(sage, cx, 1.81, 2.42, 1.9, 2.4, 0.09)
-    for (let i = -9; i <= 9; i++) box(dark, cx + i * 0.1, 1.81, 2.369, 0.008, 2.4, 0.008)
-    for (const offset of [-0.5, 0.5]) box(trim, cx + offset, 1.7, 2.34, 0.075, 2.18, 0.08)
-    box(trim, cx, 2.79, 2.34, 1.075, 0.08, 0.08)
-    for (let i = 0; i < 9; i++) box(sage, cx, 2.22 + i * 0.055, 2.32, 0.86, 0.047, 0.06, -0.38)
-    box(brass, cx + 0.32, 1.6, 2.29, 0.14, 0.036, 0.09)
+    for (const dx of [-0.94, 0.94]) pavilion(brick, cx + dx, 1.81, 3.78, 0.12, 2.4, 2.68)
+    pavilion(sage, cx, 1.81, 2.42, 1.9, 2.4, 0.09)
+    for (let i = -9; i <= 9; i++) pavilion(dark, cx + i * 0.1, 1.81, 2.369, 0.008, 2.4, 0.008)
+    for (const offset of [-0.5, 0.5]) pavilion(trim, cx + offset, 1.7, 2.34, 0.075, 2.18, 0.08)
+    pavilion(trim, cx, 2.79, 2.34, 1.075, 0.08, 0.08)
+    for (let i = 0; i < 9; i++) pavilion(sage, cx, 2.22 + i * 0.055, 2.32, 0.86, 0.047, 0.06, -0.38)
+    pavilion(brass, cx + 0.32, 1.6, 2.29, 0.14, 0.036, 0.09)
     for (const dx of [1.03, 2.86]) {
-      box(trim, x + sign * dx, 1.84, 1.66, 0.15, 2.48, 0.15)
-      box(coping, x + sign * dx, 0.75, 1.66, 0.24, 0.3, 0.24)
+      pavilion(trim, x + sign * dx, 1.84, 1.66, 0.15, 2.48, 0.15)
+      pavilion(coping, x + sign * dx, 0.75, 1.66, 0.24, 0.3, 0.24)
     }
-    box(oak, x + sign * 0.7, 0.82, 3.9, 0.1, 0.46, 0.48)
+    pavilion(oak, x + sign * 0.7, 0.82, 3.9, 0.1, 0.46, 0.48)
   }
-  for (let i = 0; i < 5; i++) box(oak, x, 1.07, 3.68 + i * 0.11, 1.8, 0.07, 0.102)
-  box(trim, x, 3.04, 3.23, 6.45, 0.21, 4.62)
+  for (let i = 0; i < 5; i++) pavilion(oak, x, 1.07, 3.68 + i * 0.11, 1.8, 0.07, 0.102)
+  pavilion(trim, x, 3.04, 3.23, 6.45, 0.21, 4.62)
   for (const sign of [-1, 1]) {
-    box(tiles, x, 3.71, 3.23 + sign * 1.18, 6.6, 0.13, Math.hypot(2.36, 1.18), sign * Math.atan(0.5))
-    for (let i = 0; i < 22; i++) box(sage, x + sign * 2.94, 3.145 + i * 0.052, 3.23, 0.1, 0.052, 4.53 - i * 0.208)
+    pavilion(tiles, x, 3.71, 3.23 + sign * 1.18, 6.6, 0.13, Math.hypot(2.36, 1.18), sign * Math.atan(0.5))
+    for (let i = 0; i < 22; i++) pavilion(sage, x + sign * 2.94, 3.145 + i * 0.052, 3.23, 0.1, 0.052, 4.53 - i * 0.208)
   }
-  box(tiles, x, 4.33, 3.23, 6.7, 0.16, 0.24)
+  pavilion(tiles, x, 4.33, 3.23, 6.7, 0.16, 0.24)
   // Pairs of teak loungers on the sunny side of the terrace.
   for (const cx of [20.4, 21.65, 30.55, 31.8]) {
     for (const dx of [-0.36, 0.36]) {
