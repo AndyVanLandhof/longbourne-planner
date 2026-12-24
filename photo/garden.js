@@ -151,7 +151,11 @@ function ground(model, fieldMap) {
     if (lo < hi) { values.add(lo); values.add(hi) }
     return [...values].sort((a, b) => a - b)
   }
-  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, 31.53, 31.83, pool.south, pool.north])
+  // Halve the long grid spans under the last bends so the footpath
+  // stays above the triangulated pasture on the steeper climb.
+  const climb = []
+  for (let x = 297; x <= 393; x += 12) climb.push(x)
+  const xs = coords(lower.min.x, lower.max.x, [7.575, 9.725, 31.53, 31.83, pool.south, pool.north, ...climb])
   const zs = coords(lower.min.z, lower.max.z, [.65, 5.67, pool.west, pool.east])
   const positions = [], uv = [], indices = []
   // The flat and sloping sections share turf UVs with the existing grass.

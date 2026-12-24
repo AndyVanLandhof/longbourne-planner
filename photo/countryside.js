@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { onRoute } from './lane.js'
 import { westRun } from './fence-route.js'
 import { bearing, fromBearing, level } from './terrain.js'
 import { crest, hanger } from './relief.js'
@@ -238,6 +239,7 @@ export function countryside({ group, tree, cloud, woods, branch }) {
       for (let d = 0; d < length; d += 8 + random()*7) {
         const h = random() < .24 ? 8 + random()*7 : 3 + random()*3
         const a = x + (u-x)*d/length, b = z + (v-z)*d/length
+        if (onRoute(a, b)) continue
         const distant = Math.hypot(a,b) > 265
         crown(a, b, h, h*.55 + 6, distant)
       }

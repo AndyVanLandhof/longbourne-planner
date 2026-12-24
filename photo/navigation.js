@@ -24,6 +24,8 @@ const views = {
   front: { eye: [-77.95, driveHeight(-77.95) + eyeHeight, 14.89], target: [-64.5, driveHeight(-64.5) + 1.4, 27.65], fov: 82 },
   route: { eye: [30 - .01 * north[0], 275, -67 - .01 * north[1]], target: [30, 0, -67], span: [307, 282] },
   fence: { eye: [-15, level(-15, -154.6) + eyeHeight, -154.6], target: [-3, level(-3, -159.7) + 1, -159.7], fov: 75 },
+  lythe: { eye: [-164, 93, -41], target: [-22, 0, 72], fov: 81 },
+  footpath: { eye: [132, 2.5, 122.4], target: [174, 3.6, 117.1], fov: 80, walk: true },
   lane: { eye: [-111, 6.7, -4.2], target: [-75, 1.4, 23], fov: 72 },
   // Match the cameras used to set out the Spring views.
   lawn:   { eye: [-21, 2.3, -66], target: [-21, 4.56, -8], fov: 53 },
@@ -55,7 +57,7 @@ const views = {
   west:   { eye: [-18, 8, -87], target: [-18, 4, 0], span: [65, 15] },
   top:    { eye: [-17.01, 110, 0], target: [-17, 0, 0], span: [40, 66] }
 }
-export const landscapeViews = new Set(['aphrodite', 'northwindow', 'poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'district', 'country', 'hanger', 'slope', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
+export const landscapeViews = new Set(['aphrodite', 'northwindow', 'poolwest', 'barnpool', 'pool', 'poolside', 'drive', 'downhill', 'willow', 'setting', 'district', 'country', 'hanger', 'slope', 'lythe', 'footpath', 'lane', 'gates', 'front', 'fence', 'route', 'parking', 'poodle'])
 const keys = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'

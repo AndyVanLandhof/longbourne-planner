@@ -8,11 +8,14 @@ function trace(points) {
   return points.map(([u, v]) => fromBearing(...mapBearing(u, v)))
 }
 
+// The paved lane runs almost due north from the gates. At the farm
+// entrance it bends left and becomes the unmade path to the wood.
+export const farmTurn = trace([[960,722]])[0]
 export const laneBends = [
   ...trace([[1132,1062],[1040,1013],[1008,993],[973,958],[940,924]]),
-  [-130,-12], [-106,-1], [-102,2], [-94,8], [-84,18.9], [-76,24], [-60,37],
-  [-48,47], [-35,57], [-30,66], [-24,71], [-8,74],
-  ...trace([[952,755],[956,722],[926,685],[886,630],[879,590],[885,550],[859,516],[819,482]])
+  [-130,-12], [-106,-1], [-102,2], [-94,8], [-84,18.9], [-76,24], [-60,38],
+  [-26,71.5], [42,123], farmTurn,
+  ...trace([[937,697],[918,672],[886,630],[879,590],[885,550],[875,533],[855,513],[819,482]])
 ]
 
 export const woods = [

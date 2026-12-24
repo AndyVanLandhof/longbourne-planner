@@ -1,5 +1,19 @@
 import * as THREE from 'three'
-import { laneBends } from './district.js'
+import { farmTurn, laneBends } from './district.js'
+
+// Sample an integer number of steps per span so the farm station is
+// exactly on the curve, even when the approach is edited.
+export const centre = new THREE.CatmullRomCurve3(laneBends.map(([x, z]) => new THREE.Vector3(x, 0, z)))
+const steps = 96
+centre.arcLengthDivisions = steps * (laneBends.length - 1)
+export const farmDistance = centre.getLengths()[steps * laneBends.indexOf(farmTurn)]
+
+// Leave breaks in the field hedges at the lane and path crossings.
+const route = centre.getSpacedPoints(Math.ceil(centre.getLength() / 2))
+export function onRoute(x, z) {
+  const clearance = x < farmTurn[0] ? 7 : 5
+  return route.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < clearance ** 2)
+}
 
 function mesh(positions, colors, uvs, indices, material) {
   const geometry = new THREE.BufferGeometry()
@@ -12,8 +26,6 @@ function mesh(positions, colors, uvs, indices, material) {
 }
 
 export function addLane(group, level, tree, cloud) {
-  const centre = new THREE.CatmullRomCurve3(laneBends.map(([x, z]) => new THREE.Vector3(x, 0, z)))
-  centre.arcLengthDivisions = 1600
   const length = centre.getLength()
   let seed = 14
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -36,7 +48,7 @@ export function addLane(group, level, tree, cloud) {
   const color = new THREE.Color(), tar = new THREE.Color(0x737175)
   function vertex(x, y, z, tint, brightness, u, v, resurface = 0) {
     positions.push(x, y, z)
-    color.setHex(tint).lerp(tar, resurface).multiplyScalar(brightness).toArray(colors, colors.length)
+    color.set(tint).lerp(tar, resurface).multiplyScalar(brightness).toArray(colors, colors.length)
     uvs.push(u, v)
   }
   function connect(first, count) {
@@ -51,7 +63,20 @@ export function addLane(group, level, tree, cloud) {
     [1.69, .074, 0x8e8678], [1.85, .058, 0x9b917b], [2.12, .051, 0x888449],
     [2.57, .12, 0x75853b], [3.37, .24, 0x343c14], [4.25, .12, 0x525f23], [5.4, -.085, 0x728540]
   ]
-  const section = [...profile.slice(1).reverse().map(([w, h, c]) => [-w, h, c]), ...profile]
+  // Worn buff earth with a broken grass seam and feathered edges. Keep
+  // matching vertices so the camber can narrow seamlessly at Lythe Farm.
+  const path = [
+    [0, .058, 0x928444], [.18, .05, 0xb39b68], [.42, .043, 0xcbb487],
+    [.63, .045, 0xbba071], [.76, .049, 0xa49257], [.86, .053, 0x899145],
+    [1.03, .054, 0x74803b], [1.24, .045, 0x617431], [1.47, .012, 0x54672b], [1.68, -.05, 0x536528]
+  ]
+  const section = [...profile.slice(1).reverse(), ...profile].map(([offset, height, tint], i) => {
+    const sign = i < profile.length - 1 ? -1 : 1
+    const [width, pathHeight, pathTint] = path[Math.abs(i - (profile.length - 1))]
+    return { offset: sign * offset, height, tint, pathOffset: sign * width, pathHeight, pathTint }
+  })
+  const { smoothstep, lerp } = THREE.MathUtils
+  const surface = new THREE.Color(), earth = new THREE.Color(0xc2a675)
   const lastHedge = [], apron = []
   function closeHedge(row, start) {
     for (let i = row + 1; i < row + 5; i++) {
@@ -68,28 +93,38 @@ export function addLane(group, level, tree, cloud) {
       cloud(x, positions[p + 1] + 1.15, z, 1.28, 1.04, new THREE.Color(0x768338))
     }
   }
-  // Distance along the road, in metres. Retain a narrow winding continuation
-  // in the far fields but let the banks and foliage taper away first.
+  // Distances along the centreline are in metres.
   let last
   for (let d = 0; d <= length; ) {
     const { x, z } = centre.getPointAt(d / length)
     const tangent = centre.getTangentAt(d / length)
     const dx = -tangent.z, dz = tangent.x
-    const fade = 1 - THREE.MathUtils.smoothstep(Math.abs(x), 245, 335)
-    const width = 1 + .041 * Math.sin(d * .23) + .01 * random()
+    const beyond = d - farmDistance
+    const track = smoothstep(beyond, -1, 7)
+    const farSouth = smoothstep(-x, 245, 335)
+    const fade = (1 - farSouth) * (1 - smoothstep(beyond, -14, -2))
+    const width = 1 + .041 * Math.sin(d * .23) + .01 * random() + track * .11 * Math.sin(.52 * d)
+    const wear = track * (.5 + .5 * Math.sin(.85 * d + Math.sin(d * .4)))
     // Leave gaps for the entrance and the outbuilding.
     const drive = x > -92 && x < -79.5
-    const resurfaced = 1 - THREE.MathUtils.smoothstep(Math.abs(x + 86), 5, 14)
+    const resurfaced = 1 - smoothstep(Math.abs(x + 86), 5, 14)
     const opening = drive || (x > -16 && x < -10)
     const start = positions.length / 3
-    for (const [offset, height, tint] of section) {
-      const w = width * offset
+    for (const strip of section) {
+      const { offset, height, tint } = strip
+      const w = width * lerp(offset, strip.pathOffset, track)
       const X = x + w * dx, Z = z + w * dz
       const gap = opening && offset < -1.85
-      const y = drive && gap ? -.035 : gap ? (offset < -5 ? -.02 : .025) : height
-      const lift = (1 - fade) * .23 * Math.max(0, 1 - Math.abs(w) / 5)
+      const y = drive && gap ? -.035 : gap ? (offset < -5 ? -.02 : .025) : lerp(height, strip.pathHeight, track)
+      const lift = farSouth * .23 * Math.max(0, 1 - Math.abs(w) / 5)
       const colour = gap ? (offset < -4 ? 0x878348 : 0x9f916e) : tint
-      vertex(X, level(X, Z) + y + lift, Z, colour, .91 + .16 * random(), d / 3, w / 3,
+      surface.setHex(colour)
+      if (track) {
+        color.setHex(strip.pathTint)
+        if (!offset) color.lerp(earth, wear)
+        surface.lerp(color, track)
+      }
+      vertex(X, level(X, Z) + y + lift, Z, surface, .91 + .16 * random(), d / 3, w / 3,
         Math.abs(offset) <= 1.85 ? resurfaced : 0)
       if (offset === -1.85 && x > -90.7 && x < -81.35) apron.push(new THREE.Vector2(X, Z))
     }
@@ -130,7 +165,7 @@ export function addLane(group, level, tree, cloud) {
         }
       }
     }
-    d += Math.abs(x) < 115 ? .76 : Math.abs(x) < 223 ? 1.45 : 3.2
+    d += track ? .8 : Math.abs(x) < 115 ? .76 : Math.abs(x) < 223 ? 1.45 : 3.2
   }
 
   // Follow the exact edge of the curved carriageway. The right return
@@ -162,7 +197,7 @@ export function addLane(group, level, tree, cloud) {
   verge(group, level, random, map)
 
   for (const [x, z, h] of [[-117,-4,10],[-92,16,8],[-70,33,10],[-49,40,9],
-    [-37,62,12],[-12,78,9],[22,108,9],[62,135,12],[102,131,8]]) tree(x, z, h)
+    [-37,69,12],[-12,91,9],[22,118,9],[62,141,12],[102,131,8]]) tree(x, z, h)
 }
 
 // Rough oak markers with weathered caps, and the dark pole on the outside
