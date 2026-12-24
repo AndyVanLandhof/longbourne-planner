@@ -61,6 +61,12 @@ export function mount(host, api, activation) {
     $('quality').value = 'photoreal';
     room = jump = 'sitting';
   }
+  const studio = initial?.match(/^studio(?:-(sitting|study|lawn|poolwest|garden))?$/);
+  if (studio) {
+    $('quality').value = 'studio';
+    jump = studio[1] || 'sitting';
+    if (Object.hasOwn(rooms, jump)) room = jump;
+  }
   const walk = initial?.match(/^walk-([a-z]+)$/)?.[1];
   if (Object.hasOwn(rooms, walk)) room = jump = walk;
   if (Object.hasOwn(rooms, initial)) { mode = 'interiors'; room = initial; }

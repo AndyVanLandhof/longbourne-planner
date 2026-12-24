@@ -18,6 +18,8 @@ import { samples } from './samples.js'
 import { clearPoolScheme, optionA } from './option-a.js'
 import { springSky } from './sky.js'
 import { navigation, landscapeViews } from './navigation.js'
+import { readLibrary, studio } from './studio.js'
+import libraryURL from './library-light.bin'
 import skyURL from './immenstadter_horn_1k.hdr'
 
 function afternoon(scene, renderer, sky) {
@@ -47,7 +49,7 @@ function afternoon(scene, renderer, sky) {
   scene.add(ambient, sun.target, sun, fill)
   return {
     sun,
-    setEnhanced(enabled, ultra) {
+    setEnhanced(enabled, ultra, isStudio) {
       // A lower, warmer sun on the west elevation, with cooler skylight
       // and less light coming through the building from the east.
       sun.color.setHex(enabled ? 0xffe6c2 : 0xffedcf)
@@ -70,6 +72,14 @@ function afternoon(scene, renderer, sky) {
       }
       renderer.toneMapping = ultra ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping
       renderer.toneMappingExposure = 1.09
+      if (isStudio) {
+        sun.position.set(-62, 26, -37)
+        sun.intensity = 4.5
+        sun.color.setHex(0xffe6c9)
+        ambient.intensity = .44
+        fill.intensity = .06
+        renderer.toneMappingExposure = 1.01
+      }
       renderer.shadowMap.needsUpdate = true
     }
   }
@@ -95,7 +105,8 @@ export async function createModel(root, bytes, course, artwork = {}) {
 
   let trial,
     generation = 0
-  const isUltra = () => quality.value === 'ultra' || quality.value === 'photoreal'
+  let library, loadingLibrary, restoreStudio
+  const isUltra = () => quality.value === 'studio' || quality.value === 'ultra' || quality.value === 'photoreal'
   function inLibrary(camera) {
     const { x, y, z } = camera.position
     return x > -3.2 && x < 5 && y > 0 && y < 3.85 && z > -10.4 && z < -3.1
@@ -196,7 +207,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
         if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
       }
       fog.near = Math.max(75, camera.position.y * 1.4)
-      fog.far = fog.near + (isUltra() ? 1910 : enhanced ? 2380 : 1645)
+      fog.far = fog.near + (quality.value === 'studio' ? 1570 : isUltra() ? 1910 : enhanced ? 2380 : 1645)
       renderer.render(scene, camera)
       if (!pending && isUltra() && camera.isPerspectiveCamera && !clip.checked) {
         idle = setTimeout(() => refine(camera), 360)
@@ -284,6 +295,20 @@ export async function createModel(root, bytes, course, artwork = {}) {
     schedule()
   }
 
+  function loadLibrary() {
+    loadingLibrary ??= readLibrary(libraryURL, events.signal).then(texture => {
+      if (disposed) return texture.dispose()
+      library = texture
+      textures.add(texture)
+    }).catch(error => {
+      if (disposed) return
+      console.warn('Studio lighting unavailable', error)
+      quality.querySelector('[value=studio]').disabled = true
+      if (quality.value === 'studio') quality.value = 'ultra'
+    })
+    return loadingLibrary
+  }
+
   function setQuality() {
     interrupt()
     const enabled = quality.value !== 'standard'
@@ -320,10 +345,23 @@ export async function createModel(root, bytes, course, artwork = {}) {
       surroundings()
       resize()
     }
-    model.getObjectByName('Library details').visible = quality.value === 'photoreal'
+    const isStudio = quality.value === 'studio'
+    if (isStudio && !library) {
+      loadLibrary().then(() => {
+        if (!disposed && (quality.value === 'studio' || quality.value === 'ultra')) setQuality()
+      })
+    }
+    if (isStudio && library && !restoreStudio) {
+      clearSelection()
+      restoreStudio = studio(model, garden, dome.material.uniforms.grain.value, library)
+    } else if (!isStudio && restoreStudio) {
+      restoreStudio()
+      restoreStudio = null
+    }
+    model.getObjectByName('Library details').visible = quality.value === 'photoreal' || isStudio
     renderer.shadowMap.needsUpdate = true
     const ultra = isUltra()
-    lighting.setEnhanced(enabled, ultra)
+    lighting.setEnhanced(enabled, ultra, isStudio)
     setWeathering(enabled, ultra)
     reflections.setEnhanced(enabled, ultra)
     borders?.userData.setUltra(ultra)
@@ -399,6 +437,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
   function dispose() {
     disposed = true
     events.abort()
+    restoreStudio?.()
     observer?.disconnect()
     nav?.dispose()
     clearSelection()
@@ -433,6 +472,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
       if (!/^(blob:|data:)/.test(url)) throw Error('The model must include all its assets.')
       return url
     })
+    if (quality.value === 'studio') loadLibrary()
     const skyPromise = new RGBELoader().loadAsync(new URL(skyURL, import.meta.url).href).catch(() => null)
     model = (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')).scene
     trackResources(model)
@@ -454,6 +494,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     scene.add(garden, dome)
     scene.fog = fog
     sky = await skyPromise
+    if (loadingLibrary) await loadingLibrary
     lighting = afternoon(scene, renderer, sky)
     reflections = addReflections(model, scene, renderer)
     scene.add(model)
@@ -462,6 +503,7 @@ export async function createModel(root, bytes, course, artwork = {}) {
     ultra.disabled = !(
       renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')
     )
+    quality.querySelector('[value=studio]').disabled = ultra.disabled || !!(loadingLibrary && !library)
     const photo = quality.querySelector('[value=photoreal]')
     photo.disabled = ultra.disabled || !renderer.extensions.has('EXT_color_buffer_float')
     if (photo.disabled && quality.value === 'photoreal') quality.value = 'ultra'

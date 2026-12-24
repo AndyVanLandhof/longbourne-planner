@@ -236,6 +236,7 @@ export function addPoolGarden(group, materials) {
     const mesh = new T.Mesh(mergeGeometries(parts), material)
     mesh.receiveShadow = true
     mesh.castShadow = material !== water
+    if (material === water) mesh.name = 'Outdoor pool surface'
     garden.add(mesh)
     for (const part of parts) part.dispose()
   }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { naturalOak, neutralCream } from './interior-finishes.js'
 import { glazedLink } from './link.js'
-import { curtain, cushion, throwOver } from './textiles.js'
+import { curtain, cushion, throwOver, paddedBox } from './textiles.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -128,6 +128,9 @@ export function optionA(course, samples = {}, beams = naturalOak()) {
   const oak = wood(0xc39062),
     walnut = wood(0x805132),
     dark = wood(0x493329)
+  oak.userData.studioFinish = 0xd8ac79
+  walnut.userData.studioFinish = 0x976c45
+  beams.userData.studioFinish = 0xcca16a
   const linen = fabric(0xfff6e9),
     oat = fabric(0xd7bd9e),
     wine = fabric(0x853e41),
@@ -326,6 +329,9 @@ export function optionA(course, samples = {}, beams = naturalOak()) {
     cyl(brass, x, y, z, 0.063, 0.32)
     cyl(lamp, x, y, z, 0.066, 0.27)
   }
+  const pads = linen.clone()
+  pads.name = 'Library seat pads'
+  const upholstery = []
   function sofa(x, z, dir, m) {
     shade(x, z, 1.75, 3.32, 0.05)
     box(walnut, x, 0.15, z, 0.86, 0.18, 2.16, 0.05)
@@ -333,8 +339,12 @@ export function optionA(course, samples = {}, beams = naturalOak()) {
     box(m, x - dir * 0.39, 0.59, z, 0.23, 0.69, 2.26, 0.09)
     for (const side of [-1, 1]) box(m, x, 0.48, z + side * 1.06, 1, 0.51, 0.18, 0.08)
     for (let i = -1; i <= 1; i++) {
-      box(m, x + dir * 0.09, 0.46, z + i * 0.645, 0.78, 0.2, 0.645, 0.077)
-      box(m, x - dir * 0.21, 0.74, z + i * 0.645, 0.25, 0.57, 0.64, 0.103, -dir * 0.14, 'Z')
+      const cover = m === linen ? pads : m
+      const seat = [x + dir * 0.09, 0.46, z + i * 0.645]
+      const back = [x - dir * 0.21, 0.74, z + i * 0.645]
+      box(cover, ...seat, 0.78, 0.2, 0.645, 0.077)
+      box(cover, ...back, 0.25, 0.57, 0.64, 0.103, -dir * 0.14, 'Z')
+      if (cover === pads) upholstery.push({ seat, back, dir })
       if (i) {
         const pad = cushion()
           .rotateX(i * 0.16)
@@ -503,6 +513,8 @@ export function optionA(course, samples = {}, beams = naturalOak()) {
     carpet.map.repeat.set(6, 4)
     carpet.color.setHex(0xffead6)
   }
+  if (samples.rug) carpet.name = 'Library rug'
+  carpet.userData.studioFinish = 0xfff9fc
   box(carpet, 2.09, 0.048, -5.52, 4, 0.002, 2.85)
   sofa(0.49, -5.56, 1, linen)
   sofa(3.82, -5.56, -1, linen)
@@ -603,6 +615,55 @@ export function optionA(course, samples = {}, beams = naturalOak()) {
     }
   }
   flush('Library details')
+  group.children.at(-1).visible = false
+  for (const [i, { seat, back, dir }] of upholstery.entries()) {
+    add(paddedBox(0.78, 0.2, 0.645, 0.072, i), linen, ...seat)
+    add(paddedBox(0.25, 0.57, 0.64, 0.085, i + 1).rotateZ(-dir * 0.14), linen, ...back)
+  }
+  // The library's upper infill, wall plates and braced tie sit just behind
+  // the cabinet cornice. Leave the full passage on the link side clear.
+  const gable = new T.Shape()
+  gable.moveTo(-2.63, 2.83)
+  gable.lineTo(4.43, 2.83)
+  gable.lineTo(3.28, 3.89)
+  gable.lineTo(-1.48, 3.89)
+  gable.closePath()
+  add(new T.ExtrudeGeometry(gable, { depth: 0.12, bevelEnabled: false }), plaster, 0, 0, -3.29)
+  box(beams, 0.9, 2.96, -3.36, 6.85, 0.19, 0.18, 0.008)
+  box(beams, 0.9, 3.46, -3.37, 0.155, 0.85, 0.16, 0.006)
+  for (const side of [-1, 1]) {
+    box(beams, 0.9 + side * 0.63, 3.46, -3.36, 1.3, 0.125, 0.14, 0.007, -side * 0.72, 'Z')
+    box(beams, 0.9 + side * 4, 2.26, -6.72, 0.165, 0.16, 7.15, 0.008)
+  }
+  // Small scale detail on the joinery breaks up the long runs of oak.
+  for (let bay = 0; bay < 8; bay++) {
+    const x = -0.86 + bay * 0.774
+    for (let row = 0; row < 5; row++) {
+      box(oak, x, 0.66 + row * 0.41, -3.64, 0.74, 0.047, 0.033, 0.006)
+      box(gilt, x, 0.682 + row * 0.41, -3.64, 0.726, 0.004, 0.036)
+    }
+    box(walnut, x, 0.058, -3.75, 0.77, 0.078, 0.065, 0.008)
+    for (const dx of [-0.255, 0.255]) {
+      cyl(brass, x + dx, 0.459, -3.797, 0.018, 0.037)
+      ball(brass, x + dx, 0.458, -3.804, 0.023)
+    }
+  }
+  // Frame a narrow print on the return beyond the large landscape.
+  picture(-3.1, 1.53, -3.99, 0.91, 0.72, PI / 2)
+  box(cream, -3.148, 0.103, -6.78, 0.052, 0.165, 6.91)
+  box(cream, -3.143, 0.195, -6.78, 0.064, 0.033, 6.91, 0.008)
+  // Finish the rug with a woven guard stripe and a contrasting inner border.
+  const border = print(samples.rug, 0xe1d7be, 2)
+  const braid = fabric(0x595541)
+  for (const s of [-1, 1]) {
+    box(border, 2.09, 0.049, -5.52 + s * 1.52, 4.36, 0.003, 0.174)
+    box(border, 2.09 + s * 2.09, 0.049, -5.52, 0.17, 0.003, 2.86)
+    for (const margin of [0, 0.145]) {
+      box(braid, 2.09, 0.051, -5.52 + s * (1.445 + margin), 4.04 + 2 * margin, 0.002, 0.021)
+      box(braid, 2.09 + s * (2.01 + margin), 0.051, -5.52, 0.022, 0.002, 2.89 + 2 * margin)
+    }
+  }
+  flush('Studio joinery')
   group.children.at(-1).visible = false
   seed = previousSeed
   box(walnut, 0.9, 0.78, -9.42, 1.8, 0.085, 0.77, 0.034)
